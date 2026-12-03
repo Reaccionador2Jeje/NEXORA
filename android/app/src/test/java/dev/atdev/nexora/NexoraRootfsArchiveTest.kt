@@ -12,7 +12,7 @@ import java.io.File
 class NexoraRootfsArchiveTest {
     @Test
     fun acceptsNexoraAarch64MuslRootfsAndWritesReadyMarker() {
-        val directory = createTempDirectory("nexora-rootfs-test").toFile()
+        val directory = java.nio.file.Files.createTempDirectory("nexora-rootfs-test").toFile()
         try {
             NexoraRootfsArchive.install(ByteArrayInputStream(validRootfs()), directory)
             assertTrue(File(directory, "rootfs.tar").isFile)
@@ -24,7 +24,7 @@ class NexoraRootfsArchiveTest {
 
     @Test
     fun rejectsArchiveWithParentTraversal() {
-        val directory = createTempDirectory("nexora-rootfs-invalid").toFile()
+        val directory = java.nio.file.Files.createTempDirectory("nexora-rootfs-invalid").toFile()
         try {
             val archive = File(directory, "unsafe.tar")
             archive.writeBytes(validRootfs(includeTraversal = true))
