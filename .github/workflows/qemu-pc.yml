@@ -30,16 +30,24 @@ jobs:
             install: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils
             command: qemu-system-x86_64
           - os: windows-latest
-            install: choco install qemu -y --no-progress
             command: qemu-system-x86_64.exe
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out NEXORA
         uses: actions/checkout@v4
 
-      - name: Install native QEMU
+      - name: Install native QEMU (Linux)
+        if: runner.os == 'Linux'
         shell: bash
-        run: ${{ matrix.install }}
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils
+
+      - name: Install native QEMU (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          winget install --id SoftwareFreedomConservancy.QEMU --exact --source winget --silent --accept-package-agreements --accept-source-agreements
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Add QEMU to PATH (Windows)
         if: runner.os == 'Windows'
