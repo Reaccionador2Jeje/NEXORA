@@ -1,0 +1,54 @@
+name: Build NEXORA Runtime AArch64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "nexora-runtime/**"
+      - "scripts/build-nexora-runtime.sh"
+      - "scripts/validate-nexora-config.py"
+      - ".github/workflows/build-nexora-runtime.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build independent NEXORA Linux userspace
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout NEXORA
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git wget curl file bc cpio unzip rsync python3
+
+      - name: Validate build scripts
+        run: |
+          bash -n scripts/build-nexora-runtime.sh
+          python3 -m py_compile scripts/validate-nexora-config.py
+
+      - name: Build NEXORA AArch64 userspace
+        env:
+          BUILD_JOBS: "2"
+        run: bash scripts/build-nexora-runtime.sh
+
+      - name: Verify rootfs archive and package manifest
+        run: |
+          set -euo pipefail
+          tar -tf artifacts/nexora-runtime-aarch64/rootfs.tar >/dev/null
+          test -s artifacts/nexora-runtime-aarch64/packages.lock
+          test -s artifacts/nexora-runtime-aarch64/SHA256SUMS
+          (cd artifacts/nexora-runtime-aarch64 && sha256sum --check SHA256SUMS)
+
+      - name: Upload NEXORA Runtime AArch64
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-runtime-aarch64
+          path: artifacts/nexora-runtime-aarch64/
+          if-no-files-found: error
+          retention-days: 30
