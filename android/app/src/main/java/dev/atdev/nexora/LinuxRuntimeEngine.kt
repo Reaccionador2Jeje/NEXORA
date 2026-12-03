@@ -1,21 +1,15 @@
 package dev.atdev.nexora
 
+import android.content.Context
 import java.io.File
 
 /**
- * Runtime boundary used by the Android UI and execution service.
- * The Android implementation boots a persistent ARM64 Ubuntu VM with QEMU.
+ * Contract for the independent NEXORA Linux userspace.
+ * No guest distribution, emulator, QEMU, or imported distribution rootfs.
  */
 interface LinuxRuntimeEngine {
     fun isInstalled(): Boolean
-
-    fun install(
-        user: String,
-        hostname: String,
-        progress: (String) -> Unit,
-        done: (Boolean, String, Int) -> Unit
-    )
-
+    fun install(user: String, hostname: String, progress: (String) -> Unit, done: (Boolean, String, Int) -> Unit)
     fun execute(
         command: String,
         user: String,
@@ -26,8 +20,39 @@ interface LinuxRuntimeEngine {
     )
 }
 
-/** QEMU is the only active Android Linux runtime. */
+/**
+ * Honest bootstrap boundary: a built rootfs is not treated as executable until
+ * the Android ELF execution backend has passed device-level tests.
+ */
+class NexoraLinuxRuntime(context: Context) : LinuxRuntimeEngine {
+    private val rootfs = File(context.filesDir, "nexora-runtime/rootfs.tar")
+
+    override fun isInstalled(): Boolean = rootfs.isFile && rootfs.length() > 0L
+
+    override fun install(
+        user: String,
+        hostname: String,
+        progress: (String) -> Unit,
+        done: (Boolean, String, Int) -> Unit
+    ) {
+        progress("NEXORA Runtime: checking the native AArch64 userspace.")
+        done(false, "The NEXORA Linux userspace artifact is not installed yet.", 1)
+    }
+
+    override fun execute(
+        command: String,
+        user: String,
+        uid: Int,
+        androidShared: File?,
+        line: (String) -> Unit,
+        done: (Int) -> Unit
+    ) {
+        line("NEXORA Linux ELF execution backend is not active; refusing to simulate Linux command output.")
+        done(126)
+    }
+}
+
 object LinuxRuntimeFactory {
-    fun create(context: android.content.Context): LinuxRuntimeEngine =
-        QemuUbuntuRuntime(context.applicationContext)
+    fun create(context: Context): LinuxRuntimeEngine =
+        NexoraLinuxRuntime(context.applicationContext)
 }
