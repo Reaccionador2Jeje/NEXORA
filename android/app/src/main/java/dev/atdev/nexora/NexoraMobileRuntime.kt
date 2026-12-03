@@ -8,7 +8,7 @@ import java.io.ByteArrayOutputStream
 import java.util.Locale
 import java.util.zip.ZipInputStream
 
-/** Native app-sandboxed runtime. It does not invoke Termux, PRoot, QEMU, or a host shell. */
+/** App-sandboxed bootstrap workspace; this is not the full NEXORA Linux userspace. */
 class NexoraMobileRuntime(context: Context) {
     val root = File(context.filesDir, "nexora-runtime").apply { mkdirs() }
     val home = File(root, "home").apply { mkdirs() }
@@ -27,17 +27,17 @@ class NexoraMobileRuntime(context: Context) {
         return try {
             when (command) {
                 "help" -> Result(listOf(
-                    "NEXORA Mobile Runtime (NMR)",
+                    "NEXORA bootstrap workspace (not a full Linux shell)",
                     "help, runtime, pwd, ls [path], cd [path], mkdir <path>, touch <file>, cat <file>, echo <text>, whoami, uname, env",
                     "pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>"
                 ))
                 "runtime" -> Result(listOf(
-                    "NEXORA Mobile Runtime: active",
+                    "NEXORA Android workspace: active",
                     "Android: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
                     "Architecture: ${System.getProperty("os.arch") ?: "unknown"}",
                     "Home: ${home.absolutePath}",
                     "Prefix: ${prefix.absolutePath}",
-                    "Native NEXORA built-ins; no Termux, PRoot, or QEMU dependency"
+                    "Linux userspace: AArch64/musl build in progress; native ELF execution is not enabled yet"
                 ))
                 "pwd" -> Result(listOf(cwd.absolutePath))
                 "ls", "dir" -> {
@@ -75,7 +75,7 @@ class NexoraMobileRuntime(context: Context) {
                 }
                 "echo" -> Result(listOf(rest.joinToString(" ")))
                 "whoami" -> Result(listOf("nexora"))
-                "uname" -> Result(listOf("NEXORA-Android"))
+                "uname" -> Result(listOf("Linux Android-host ${System.getProperty("os.version") ?: "unknown-kernel"} (host kernel; not NEXORA userspace)"))
                 "env" -> Result(listOf(
                     "NEXORA_HOME=${home.absolutePath}",
                     "NEXORA_PREFIX=${prefix.absolutePath}",
