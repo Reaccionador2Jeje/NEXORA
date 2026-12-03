@@ -1,0 +1,87 @@
+# NEXORA Mobile Runtime (NMR)
+
+NMR is the native Android runtime for NEXORA. It runs inside the NEXORA Android application's own process and private app storage. It does not depend on Termux, PRoot, a Linux chroot, or QEMU.
+
+## Architecture
+
+- **NMR Core:** Android-native command dispatcher and app-private filesystem workspace.
+- **NEXORA Shell:** the Android terminal frontend sends built-in commands to NMR.
+- **NPK:** the first NEXORA package manager. It installs and removes versioned package payloads in the NEXORA prefix.
+- **NEXORA Prefix:** `files/nexora-runtime/prefix`, with package payloads stored under `packages/<name>/<version>`.
+- **Optional VM:** QEMU/Ubuntu remains an optional separate feature. It is not the default shell or a dependency of NMR.
+
+## Current commands
+
+```text
+runtime
+help
+pwd
+ls [path]
+cd [path]
+mkdir <path>
+touch <file>
+cat <file>
+echo <text>
+whoami
+uname
+env
+pkg list
+pkg install <file.npk>
+pkg info <name>
+pkg remove <name>
+```
+
+The initial workspace is isolated to the app-private `nexora-runtime` directory. Path canonicalization prevents built-in filesystem commands and package extraction from escaping that workspace.
+
+## NPK archive format (v1)
+
+An NPK is a ZIP archive with this structure:
+
+```text
+hello.npk
+├── nexora-package.json
+└── payload/
+    └── share/
+        └── hello/
+            └── README.txt
+```
+
+Manifest example:
+
+```json
+{
+  "name": "hello",
+  "version": "1.0.0",
+  "description": "Example NEXORA data package"
+}
+```
+
+Install from the NEXORA home directory with:
+
+```text
+pkg install hello.npk
+pkg list
+pkg info hello
+pkg remove hello
+```
+
+Package names and versions are validated. Archive entries with absolute paths or parent-directory traversal are rejected. Payload files are staged before being moved into the package prefix.
+
+## Execution model and limitations
+
+NMR v1 executes built-in NEXORA commands directly in the Android app process. NPK v1 installs package data/resources; it does **not** execute arbitrary Linux ELF binaries, shell scripts, or APKs. Android's application sandbox and executable-loading rules mean that a portable package ABI must be designed before third-party executable packages are enabled.
+
+Future work:
+1. Connect the shared Rust command engine through JNI.
+2. Define a versioned NEXORA package manifest, repository index, signatures, checksums, and dependency metadata.
+3. Add a controlled portable execution target (for example, a NEXORA/WASM module ABI) rather than pretending an Android app can run every Linux binary.
+4. Add repository sync, package search, update, and rollback.
+5. Add storage-provider access through Android's Storage Access Framework with explicit user permission.
+
+## Security boundaries
+
+- No root access is requested.
+- No host shell is invoked by NMR.
+- Built-in paths are constrained to the private runtime workspace.
+- NPK archives are checked for path traversal before extraction.
+- Network repository installation and executable package loading are not enabled in v1.
