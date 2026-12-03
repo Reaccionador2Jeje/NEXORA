@@ -35,6 +35,7 @@ test -s "$ROOTFS" || { echo "Buildroot did not produce rootfs.tar" >&2; exit 1; 
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 install -m 0644 "$ROOTFS" "$STAGE/rootfs.tar"
+python3 "$ROOT/scripts/generate-nexora-package-catalog.py" "$SOURCE" "$STAGE/source-catalog.json"
 cp "$ROOT/nexora-runtime/packages.lock" "$STAGE/packages.lock"
 {
   echo "NEXORA Runtime AArch64"
