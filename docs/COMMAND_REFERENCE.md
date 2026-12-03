@@ -39,6 +39,10 @@ Environment output may contain secrets supplied by the operating system or appli
 | `mkdir DIRECTORY` | Create a directory and any missing parent directories |
 | `touch FILE` | Create an empty file if it does not exist; existing contents are preserved |
 | `cat FILE` | Print a UTF-8 text file |
+| `cp SOURCE DESTINATION` | Copy a file |
+| `mv SOURCE DESTINATION` | Move or rename a file |
+| `stat PATH` | Show file or directory metadata |
+| `tree [DIRECTORY]` | Display a sorted directory tree; does not follow symbolic links |
 
 These commands operate on the filesystem permissions of the current user. NEXORA does not silently elevate privileges.
 
@@ -66,5 +70,8 @@ nexora> mkdir "My Projects"
 nexora> cd "My Projects"
 nexora> touch notes.txt
 nexora> cat notes.txt
+nexora> cp notes.txt notes-backup.txt
+nexora> stat notes-backup.txt
+nexora> tree
 nexora> history
 ```
