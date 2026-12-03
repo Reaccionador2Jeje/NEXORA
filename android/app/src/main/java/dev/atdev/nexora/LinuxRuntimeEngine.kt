@@ -25,9 +25,12 @@ interface LinuxRuntimeEngine {
  * the Android ELF execution backend has passed device-level tests.
  */
 class NexoraLinuxRuntime(context: Context) : LinuxRuntimeEngine {
-    private val rootfs = File(context.filesDir, "nexora-runtime/rootfs.tar")
+    private val runtimeDirectory = File(context.filesDir, "nexora-runtime")
+    private val rootfs = File(runtimeDirectory, "rootfs.tar")
+    private val readyMarker = File(runtimeDirectory, "rootfs.ready")
 
-    override fun isInstalled(): Boolean = rootfs.isFile && rootfs.length() > 0L
+    override fun isInstalled(): Boolean = rootfs.isFile && rootfs.length() > 0L &&
+        readyMarker.isFile && readyMarker.readText().trim() == "${rootfs.length()}:${rootfs.lastModified()}"
 
     override fun install(
         user: String,
