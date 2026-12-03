@@ -136,6 +136,7 @@ jobs:
           test -s app/src/main/jniLibs/arm64-v8a/libqemu-system-aarch64.so
           test -s app/src/main/assets/qemu/arm64-v8a/SHA256SUMS
 
+      # This Gradle test/build also compiles the native NMR and NPK Android sources.
       - name: Verify Android VM provisioning unit tests
         working-directory: android
         run: gradle testDebugUnitTest
