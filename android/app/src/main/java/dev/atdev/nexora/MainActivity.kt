@@ -150,7 +150,7 @@ class MainActivity : Activity() {
             isFillViewport = true
             isVerticalScrollBarEnabled = true
             setBackgroundColor(0xFF000000.toInt())
-            addView(output, ScrollView.LayoutParams(
+            addView(output, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ))
