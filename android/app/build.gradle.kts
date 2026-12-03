@@ -2,6 +2,18 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val releaseStoreFile = providers.environmentVariable("NEXORA_RELEASE_STORE_FILE").orNull
+val releaseStorePassword = providers.environmentVariable("NEXORA_RELEASE_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("NEXORA_RELEASE_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("NEXORA_RELEASE_KEY_PASSWORD").orNull
+val hasReleaseSigning = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "dev.atdev.nexora"
     compileSdk = 35
@@ -11,6 +23,23 @@ android {
         targetSdk = 35
         versionCode = 4
         versionName = "0.4.0"
+    }
+    signingConfigs {
+        create("release") {
+            if (hasReleaseSigning) {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
     packaging {
         jniLibs.useLegacyPackaging = true
