@@ -6,7 +6,13 @@ NEXORA is an independent, cross-platform terminal environment project targeting 
 
 The project is developed as a modular terminal engine first, so its command system can be reused by platform-specific interfaces without tying the core to one UI framework.
 
-## Android application\n\nA native Kotlin Android frontend prototype now lives in `android/`. It provides a terminal-style interface with built-in commands and an app-private filesystem workspace. Arbitrary shell execution is not enabled, and the Kotlin prototype is not yet connected to the shared Rust engine; JNI integration remains planned.\n\n## Continuous integration
+## Android application
+
+The Android frontend now runs **NEXORA Mobile Runtime (NMR)** as its default environment. NMR is an app-native runtime with its own private workspace, built-in command engine, and **NPK** package manager. It does not depend on Termux, PRoot, or QEMU. QEMU/Ubuntu remains an optional virtual-machine feature, separate from the native runtime.
+
+See [NEXORA Android Runtime](docs/ANDROID_RUNTIME.md) for architecture, commands, NPK v1 archive format, security boundaries, and the roadmap.
+
+## Continuous integration
 
 GitHub Actions validates every push and pull request targeting `main` on Ubuntu and Windows. The workflow checks Rust formatting, compiles the Rust workspace, runs its tests on Ubuntu and Windows, and builds the Android debug APK.
 
@@ -18,9 +24,9 @@ The desktop QEMU integration has started. A dedicated GitHub Actions workflow in
 
 The desktop CLI includes `qemu-check` (checks `qemu-system-x86_64` and `qemu-img`), `qemu-version`, `qemu-install` (downloads and SHA-256 verifies the Ubuntu 24.04 x86_64 cloud disk, then prepares a persistent 20 GiB QCOW2 disk), and `qemu-start <disk.qcow2>` (foreground serial-console boot). Set `NEXORA_QEMU_BIN` to override QEMU discovery. First-boot cloud-init setup and managed VM lifecycle remain in progress; see [QEMU PC integration](docs/QEMU_PC_INTEGRATION.md).
 
-## Android runtime migration
+## Optional Android virtual machine
 
-The Android app now selects QEMU System Emulation as its Linux runtime. Android CI builds the standalone ARM64 QEMU executable, packages its shared libraries and AAVMF firmware into the APK, and then builds the APK from that verified artifact. Ubuntu 24.04 is provisioned as a persistent VM and exposed through the serial terminal. Physical-device boot, persistence, and recovery acceptance tests are still required; PRoot is no longer part of the Android installer or APK.
+QEMU System Emulation can optionally boot an Ubuntu 24.04 ARM64 virtual machine. This is an additional feature and is not the NEXORA Android runtime. NMR remains the default terminal environment and works without installing or starting the VM.
 
 ## Project status
 
@@ -34,7 +40,8 @@ Current foundation:
 - History recall using `!N`.
 - Command suggestions from built-ins and executables found in `PATH`.
 - External program launching through the operating system, without passing input through a shell.
-- Platform-neutral core with no third-party Rust dependencies.
+- Platform-neutral Rust core with no third-party Rust dependencies.
+- Native Android NMR with an isolated app-private workspace and NPK v1 local package manager.
 
 History and completion are currently command-based. Interactive Tab-key editing, arrow-key history navigation, and the full Windows desktop application are not implemented yet.
 
