@@ -578,9 +578,8 @@ class MainActivity : Activity() {
 
     private fun updateRuntimeStatus() {
         if (!::runtimeStatus.isInitialized) return
-        val ready = ubuntuRuntime.isInstalled()
-        runtimeStatus.text = if (ready) "●  READY" else "○  NOT INSTALLED"
-        runtimeStatus.setTextColor(if (ready) 0xFF86EFAC.toInt() else 0xFFFBBF24.toInt())
+        runtimeStatus.text = "●  ACTIVE"
+        runtimeStatus.setTextColor(0xFF86EFAC.toInt())
     }
 
     private fun updateFolderStatus() {
@@ -706,14 +705,14 @@ class MainActivity : Activity() {
 
     private fun printWelcome() {
         output.text = ""
-        appendLine("NEXORA 0.3.0 — Android")
-        appendLine("Ubuntu profile: $username@$hostname")
-        appendLine("Home: /home/$username")
+        appendLine("NEXORA 0.4.0 — Android")
+        appendLine("NEXORA Mobile Runtime: ACTIVE")
+        appendLine("Home: ${nexoraRuntime.home.absolutePath}")
+        appendLine("NPK package manager: READY")
         appendLine("Your Terminal. Your Universe.")
         appendLine("")
-        appendLine("QEMU Ubuntu ARM64: ${if (ubuntuRuntime.isInstalled()) "READY" else "NOT INSTALLED"}")
-        appendLine("Run install-ubuntu to prepare the VM, then qemu-start to boot it.")
-        appendLine("Type 'help' to see available commands.")
+        appendLine("Ubuntu/QEMU virtual machine: OPTIONAL (${if (ubuntuRuntime.isInstalled()) "PREPARED" else "NOT INSTALLED"})")
+        appendLine("Type 'runtime' for runtime details or 'help' for commands.")
         promptLabel.text = prompt
         updateRuntimeStatus()
         updateFolderStatus()
@@ -738,10 +737,11 @@ class MainActivity : Activity() {
 
         when (command) {
             "help" -> {
-                appendLine("NEXORA: help, version, clear, install-ubuntu, ubuntu-status, qemu-check, qemu-install, qemu-start, qemu-stop, qemu-status, exit")
-                appendLine("Ubuntu shell commands are available after qemu-start boots the VM.")
+                appendLine("NEXORA native commands: runtime, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
+                appendLine("NPK: pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>")
+                appendLine("Optional VM: qemu-check, qemu-install, qemu-start, qemu-stop, qemu-status; guest <command>")
             }
-            "version" -> appendLine("NEXORA Android 0.3.0")
+            "version" -> appendLine("NEXORA Android 0.4.0 — NMR / NPK")
             "clear", "cls" -> output.text = ""
             "install-ubuntu", "qemu-install" -> installUbuntuRuntime()
             "ubuntu-status" -> appendLine(
