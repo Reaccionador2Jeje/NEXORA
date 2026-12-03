@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.ByteArrayOutputStream
 import java.util.Locale
 import java.util.zip.ZipInputStream
 
@@ -137,20 +138,29 @@ class NexoraMobileRuntime(context: Context) {
         val staging = File(cache, "npk-${System.nanoTime()}").apply { mkdirs() }
         try {
             var manifest: JSONObject? = null
+            var entryCount = 0
+            var expandedBytes = 0L
             ZipInputStream(archive.inputStream().buffered()).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
+                    entryCount += 1
+                    require(entryCount <= 4096) { "package contains too many archive entries" }
                     val name = entry.name.replace('\\', '/')
                     require(!name.startsWith("/") && name.split('/').none { it == ".." }) { "unsafe path in package archive" }
                     when {
-                        name == "nexora-package.json" -> manifest = JSONObject(zip.readBytes().toString(Charsets.UTF_8))
+                        name == "nexora-package.json" -> {
+                            val bytes = readEntryLimited(zip, 64 * 1024)
+                            manifest = JSONObject(bytes.toString(Charsets.UTF_8))
+                        }
                         name.startsWith("payload/") && !entry.isDirectory -> {
                             val relative = name.removePrefix("payload/")
                             require(relative.isNotBlank()) { "empty payload path" }
                             val output = File(staging, relative).canonicalFile
                             require(output.path.startsWith(staging.canonicalPath + File.separator)) { "payload path escapes staging" }
                             output.parentFile?.mkdirs()
-                            FileOutputStream(output).use { zip.copyTo(it) }
+                            val written = FileOutputStream(output).use { zip.copyTo(it) }
+                            expandedBytes += written
+                            require(expandedBytes <= 64L * 1024L * 1024L) { "expanded package exceeds the 64 MiB extraction limit" }
                         }
                     }
                     zip.closeEntry()
@@ -172,6 +182,20 @@ class NexoraMobileRuntime(context: Context) {
         } finally {
             staging.deleteRecursively()
         }
+    }
+
+    private fun readEntryLimited(input: java.io.InputStream, limit: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(4096)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= limit) { "package manifest exceeds the 64 KiB limit" }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
     }
 
     private fun metadata(directory: File): JSONObject {
