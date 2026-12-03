@@ -115,10 +115,12 @@ class MainActivity : Activity() {
             ?: nexoraRuntime.home
 
         buildInterface()
-        handleAuthDeepLink(intent?.data)
-        supabaseAuth.refreshIfNeeded { result ->
-            result.onSuccess { account -> if (account != null) appendLine("NEXORA account: $account") }
-                .onFailure { appendLine("NEXORA account session expired. Sign in again.") }
+        if (BuildConfig.ACCOUNT_FEATURE) {
+            handleAuthDeepLink(intent?.data)
+            supabaseAuth.refreshIfNeeded { result ->
+                result.onSuccess { account -> if (account != null) appendLine("NEXORA account: $account") }
+                    .onFailure { appendLine("NEXORA account session expired. Sign in again.") }
+            }
         }
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -347,47 +349,49 @@ class MainActivity : Activity() {
             setPadding(0, dp(3), 0, dp(18))
         })
 
-        val authHeading = TextView(this).apply {
-            text = "NEXORA ACCOUNT"
-            textSize = 9f
-            letterSpacing = 0.14f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF8295B3.toInt())
-            setPadding(dp(2), dp(2), 0, dp(8))
-        }
-        panel.addView(authHeading)
-
-        val accountLabel = TextView(this).apply {
-            text = supabaseAuth.accountLabel()?.let { "●  $it" } ?: "○  Not signed in"
-            textSize = 11f
-            setTextColor(0xFFE1EDFC.toInt())
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = roundedBackground(intArrayOf(0xFF101A2A.toInt(), 0xFF101A2A.toInt()), 12)
-        }
-        panel.addView(accountLabel)
-
-        val githubLogin = makeActionButton("⌘  CONTINUE WITH GITHUB", 0xFFFFFFFF.toInt(), 0xFF26364E.toInt(), false) {
-            decor.removeView(overlay)
-            startProviderLogin("github")
-        }
-        val githubParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(43))
-        githubParams.topMargin = dp(7)
-        panel.addView(githubLogin, githubParams)
-
-        val signOut = makeActionButton("SIGN OUT", 0xFFFECACA.toInt(), 0xFF3B202B.toInt(), false) {
-            decor.removeView(overlay)
-            supabaseAuth.signOut { result ->
-                result.onSuccess {
-                    appendLine("Signed out from NEXORA.")
-                    Toast.makeText(this, "Session closed", Toast.LENGTH_SHORT).show()
-                }.onFailure { error ->
-                    appendLine("Sign-out notice: ${error.message}")
+        if (BuildConfig.ACCOUNT_FEATURE) {
+            val authHeading = TextView(this).apply {
+                text = "NEXORA ACCOUNT"
+                textSize = 9f
+                letterSpacing = 0.14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(0xFF8295B3.toInt())
+                setPadding(dp(2), dp(2), 0, dp(8))
+            }
+            panel.addView(authHeading)
+    
+            val accountLabel = TextView(this).apply {
+                text = supabaseAuth.accountLabel()?.let { "●  $it" } ?: "○  Not signed in"
+                textSize = 11f
+                setTextColor(0xFFE1EDFC.toInt())
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = roundedBackground(intArrayOf(0xFF101A2A.toInt(), 0xFF101A2A.toInt()), 12)
+            }
+            panel.addView(accountLabel)
+    
+            val githubLogin = makeActionButton("⌘  CONTINUE WITH GITHUB", 0xFFFFFFFF.toInt(), 0xFF26364E.toInt(), false) {
+                decor.removeView(overlay)
+                startProviderLogin("github")
+            }
+            val githubParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(43))
+            githubParams.topMargin = dp(7)
+            panel.addView(githubLogin, githubParams)
+    
+            val signOut = makeActionButton("SIGN OUT", 0xFFFECACA.toInt(), 0xFF3B202B.toInt(), false) {
+                decor.removeView(overlay)
+                supabaseAuth.signOut { result ->
+                    result.onSuccess {
+                        appendLine("Signed out from NEXORA.")
+                        Toast.makeText(this, "Session closed", Toast.LENGTH_SHORT).show()
+                    }.onFailure { error ->
+                        appendLine("Sign-out notice: ${error.message}")
+                    }
                 }
             }
+            val signOutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38))
+            signOutParams.topMargin = dp(7)
+            panel.addView(signOut, signOutParams)
         }
-        val signOutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38))
-        signOutParams.topMargin = dp(7)
-        panel.addView(signOut, signOutParams)
 
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -497,6 +501,10 @@ class MainActivity : Activity() {
     }
 
     private fun startProviderLogin(provider: String) {
+        if (!BuildConfig.ACCOUNT_FEATURE) {
+            appendLine("NEXORA Accounts are not included in this build.")
+            return
+        }
         try {
             supabaseAuth.startOAuth(this, provider)
             appendLine("Opening $provider sign-in in your browser…")
@@ -507,6 +515,7 @@ class MainActivity : Activity() {
     }
 
     private fun handleAuthDeepLink(uri: Uri?) {
+        if (!BuildConfig.ACCOUNT_FEATURE) return
         supabaseAuth.handleDeepLink(uri) { result ->
             result.onSuccess { account ->
                 appendLine("NEXORA account connected: $account")
