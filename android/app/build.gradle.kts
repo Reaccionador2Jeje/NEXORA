@@ -17,6 +17,7 @@ val hasReleaseSigning = listOf(
 android {
     namespace = "dev.atdev.nexora"
     compileSdk = 35
+
     defaultConfig {
         applicationId = "dev.atdev.nexora"
         minSdk = 26
@@ -24,6 +25,22 @@ android {
         versionCode = 4
         versionName = "0.4.0"
     }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("standard") {
+            dimension = "distribution"
+            buildConfigField("boolean", "ACCOUNT_FEATURE", "true")
+        }
+        create("fdroid") {
+            dimension = "distribution"
+            buildConfigField("boolean", "ACCOUNT_FEATURE", "false")
+        }
+    }
+    buildFeatures {
+        buildConfig = true
+    }
+
     signingConfigs {
         create("release") {
             if (hasReleaseSigning) {
