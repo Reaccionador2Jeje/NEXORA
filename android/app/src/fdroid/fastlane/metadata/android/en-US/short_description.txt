@@ -1,1 +1,0 @@
-Offline Android terminal with a native runtime and NPK packages
