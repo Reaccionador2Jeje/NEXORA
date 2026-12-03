@@ -206,6 +206,32 @@ fn execute(command: Command, history: &[String]) -> Result<(), String> {
                 println!();
             }
         }
+        Command::CopyFile { source, destination } => {
+            fs::copy(&source, &destination).map_err(|error| {
+                format!("cannot copy '{}' to '{}': {error}", source.display(), destination.display())
+            })?;
+        }
+        Command::MoveFile { source, destination } => {
+            fs::rename(&source, &destination).map_err(|error| {
+                format!("cannot move '{}' to '{}': {error}", source.display(), destination.display())
+            })?;
+        }
+        Command::Stat(path) => {
+            let metadata = fs::metadata(&path)
+                .map_err(|error| format!("cannot inspect '{}': {error}", path.display()))?;
+            let kind = if metadata.is_dir() { "directory" } else if metadata.is_file() { "file" } else { "other" };
+            println!("Path: {}", path.display());
+            println!("Type: {kind}");
+            println!("Size: {} bytes", metadata.len());
+            println!("Read-only: {}", metadata.permissions().readonly());
+            if let Ok(modified) = metadata.modified() {
+                println!("Modified: {modified:?}");
+            }
+        }
+        Command::Tree(path) => {
+            let root = path.unwrap_or_else(|| env::current_dir().unwrap_or_default());
+            print_tree(&root)?;
+        }
         Command::QemuCheck => match qemu::check() {
             Ok(details) => println!("QEMU desktop runtime available\n{details}"),
             Err(error) => return Err(error),
@@ -289,6 +315,10 @@ fn print_completions(prefix: &str) {
         "mkdir",
         "touch",
         "cat",
+        "cp",
+        "mv",
+        "stat",
+        "tree",
     ];
 
     for command in builtins {
@@ -325,6 +355,35 @@ fn print_completions(prefix: &str) {
     } else {
         for candidate in candidates {
             println!("{candidate}");
+        }
+    }
+}
+
+fn print_tree(root: &std::path::Path) -> Result<(), String> {
+    if !root.is_dir() {
+        return Err(format!("'{}' is not a directory", root.display()));
+    }
+    println!("{}", root.display());
+    print_tree_entries(root, "");
+    Ok(())
+}
+
+fn print_tree_entries(directory: &std::path::Path, prefix: &str) {
+    let mut entries = match fs::read_dir(directory) {
+        Ok(entries) => entries.filter_map(Result::ok).collect::<Vec<_>>(),
+        Err(error) => {
+            println!("{prefix}[cannot read directory: {error}]");
+            return;
+        }
+    };
+    entries.sort_by_key(|entry| entry.file_name().to_string_lossy().to_lowercase());
+    let count = entries.len();
+    for (index, entry) in entries.into_iter().enumerate() {
+        let last = index + 1 == count;
+        println!("{prefix}{}{}", if last { "└── " } else { "├── " }, entry.file_name().to_string_lossy());
+        if entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false) {
+            let child_prefix = format!("{prefix}{}", if last { "    " } else { "│   " });
+            print_tree_entries(&entry.path(), &child_prefix);
         }
     }
 }
@@ -421,6 +480,10 @@ fn print_help() {
     println!("  mkdir <directory>    Create a directory");
     println!("  touch <file>         Create an empty file if it does not exist");
     println!("  cat <file>           Print a UTF-8 text file");
+    println!("  cp <src> <dst>       Copy a file");
+    println!("  mv <src> <dst>       Move or rename a file");
+    println!("  stat <path>          Show filesystem metadata");
+    println!("  tree [directory]     Display a directory tree");
     println!("  qemu-check           Detect and verify desktop QEMU");
     println!("  qemu-install         Download and verify Ubuntu 24.04 VM disk");
     println!("  qemu-version         Show desktop QEMU version");
