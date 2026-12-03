@@ -91,7 +91,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -139,11 +139,29 @@ jobs:
       # This Gradle test/build also compiles the native NMR and NPK Android sources.
       - name: Verify Android VM provisioning unit tests
         working-directory: android
-        run: gradle testDebugUnitTest
+        run: gradle testStandardDebugUnitTest testFdroidDebugUnitTest
 
       - name: Build Android debug APK
         working-directory: android
-        run: gradle assembleDebug
+        run: gradle assembleStandardDebug assembleFdroidDebug
+      - name: Verify F-Droid APK has no network permission or QEMU payload
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk"
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          if "$AAPT" dump permissions "$APK" | grep -q "android.permission.INTERNET"; then
+            echo "F-Droid APK unexpectedly requests INTERNET permission."
+            exit 1
+          fi
+          if unzip -l "$APK" | grep -Eq "libqemu-system-aarch64|assets/qemu/"; then
+            echo "F-Droid APK unexpectedly contains QEMU payload."
+            exit 1
+          fi
+
 
       - name: Upload Android debug APK
         if: github.event_name == 'workflow_run'
