@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     private var username = "user"
     private var hostname = "nexora"
     private lateinit var ubuntuRuntime: LinuxRuntimeEngine
+    private lateinit var nexoraRuntime: NexoraMobileRuntime
     private var ubuntuUid = 10000
     private var terminalReceiverRegistered = false
     private var qemuVmActive = false
@@ -103,13 +104,14 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ubuntuRuntime = LinuxRuntimeFactory.create(this)
+        nexoraRuntime = NexoraMobileRuntime(this)
         ubuntuUid = preferences.getInt("ubuntu_uid", 10000)
         username = preferences.getString("ubuntu_username", "user") ?: "user"
         hostname = preferences.getString("ubuntu_hostname", "nexora") ?: "nexora"
-        workingDirectory = preferences.getString("working_directory", filesDir.absolutePath)
+        workingDirectory = preferences.getString("working_directory", nexoraRuntime.home.absolutePath)
             ?.let(::File)
             ?.takeIf { isInsideWorkspace(it) && it.isDirectory }
-            ?: filesDir
+            ?: nexoraRuntime.home
 
         buildInterface()
         handleAuthDeepLink(intent?.data)
@@ -121,11 +123,7 @@ class MainActivity : Activity() {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7401)
         }
-        if (!preferences.getBoolean("ubuntu_profile_configured", false)) {
-            showUbuntuSetup()
-        } else {
-            printWelcome()
-        }
+        printWelcome()
     }
 
     private fun buildInterface() {
@@ -396,26 +394,26 @@ class MainActivity : Activity() {
             background = roundedBackground(intArrayOf(0xFF193858.toInt(), 0xFF17243D.toInt()), 16)
         }
         hero.addView(TextView(this).apply {
-            text = "LINUX, IN YOUR POCKET"
+            text = "YOUR NATIVE NEXORA ENVIRONMENT"
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(0xFF7DD3FC.toInt())
         })
         hero.addView(TextView(this).apply {
-            text = "Ubuntu 24.04 LTS"
+            text = "NEXORA Mobile Runtime"
             textSize = 17f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(0xFFF3F8FF.toInt())
             setPadding(0, dp(5), 0, dp(3))
         })
         hero.addView(TextView(this).apply {
-            text = "A standalone Ubuntu ARM64 virtual machine powered by QEMU."
+            text = "A native Android runtime with its own shell, workspace and NPK package manager. No Termux dependency."
             textSize = 11f
             setTextColor(0xFFB6C8E2.toInt())
         })
         panel.addView(hero)
 
-        val install = makeActionButton("↓  INSTALL / REPAIR UBUNTU", 0xFF06243A.toInt(), 0xFF38BDF8.toInt(), true) {
+        val install = makeActionButton("↓  INSTALL OPTIONAL UBUNTU VM", 0xFF06243A.toInt(), 0xFF38BDF8.toInt(), true) {
             decor.removeView(overlay)
             installUbuntuRuntime()
         }
@@ -442,7 +440,7 @@ class MainActivity : Activity() {
         }
         panel.addView(section)
 
-        val runtimeCard = makeInfoCard("UBUNTU RUNTIME", if (ubuntuRuntime.isInstalled()) "●  READY" else "○  NOT INSTALLED", 0xFF7DD3FC.toInt())
+        val runtimeCard = makeInfoCard("NEXORA MOBILE RUNTIME", "●  ACTIVE", 0xFF7DD3FC.toInt())
         runtimeStatus = runtimeCard.second
         panel.addView(runtimeCard.first, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(70)))
         val storageCard = makeInfoCard("ANDROID STORAGE", if (preferences.getString("android_tree_uri", null) != null) "●  Connected" else "○  Not connected", 0xFFC4B5FD.toInt())
@@ -460,7 +458,7 @@ class MainActivity : Activity() {
         panel.addView(storage, storageActionParams)
 
         val help = makeActionButton("⌨  COMMAND HELP", 0xFFBDEBFF.toInt(), 0xFF18334A.toInt(), false) {
-            appendLine("Commands: help, version, install-ubuntu, qemu-check, qemu-start, qemu-stop, ubuntu-status, clear, exit")
+            appendLine("Commands: help, runtime, pkg list/install/info/remove, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
             decor.removeView(overlay)
         }
         val helpParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(43))
@@ -477,7 +475,7 @@ class MainActivity : Activity() {
 
         panel.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         panel.addView(TextView(this).apply {
-            text = "NEXORA ANDROID  •  ROOTLESS UBUNTU"
+            text = "NEXORA ANDROID  •  NATIVE MOBILE RUNTIME"
             textSize = 8f
             letterSpacing = 0.08f
             setTextColor(0xFF647A99.toInt())
@@ -766,14 +764,13 @@ class MainActivity : Activity() {
             }
             "exit", "logout" -> if (qemuVmActive) stopQemuVm()
                 else appendLine("QEMU Ubuntu VM is stopped.")
+            "guest" -> {
+                if (qemuVmActive) sendQemuInput(argument)
+                else appendLine("Optional Ubuntu VM is not running. Start it with qemu-start.")
+            }
             else -> {
-                if (qemuVmActive) {
-                    sendQemuInput(line)
-                } else if (!ubuntuRuntime.isInstalled()) {
-                    appendLine("Ubuntu ARM64 is not installed. Run install-ubuntu, then qemu-start.")
-                } else {
-                    appendLine("Ubuntu is installed, but its QEMU virtual machine is stopped. Run qemu-start before entering Linux commands.")
-                }
+                val result = nexoraRuntime.execute(line)
+                result.lines.forEach(::appendLine)
             }
         }
         promptLabel.text = prompt
