@@ -1,0 +1,6 @@
+Initial preparation for NEXORA Android 0.4.0 distribution.
+- NMR is the default terminal environment.
+- Private workspace and built-in commands.
+- Local NPK v1 package manager.
+- Import NPK files using the Android file picker.
+- QEMU/Ubuntu remains an optional, separate feature.
