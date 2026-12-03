@@ -31,7 +31,7 @@ android {
         create("standard") {
             dimension = "distribution"
             buildConfigField("boolean", "ACCOUNT_FEATURE", "true")
-            buildConfigField("boolean", "QEMU_FEATURE", "true")
+            buildConfigField("boolean", "QEMU_FEATURE", "false")
         }
         create("fdroid") {
             dimension = "distribution"
