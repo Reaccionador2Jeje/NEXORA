@@ -1,0 +1,46 @@
+name: NPK Repository Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "npk-repository/**"
+      - ".github/workflows/npk-repository.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "npk-repository/**"
+      - ".github/workflows/npk-repository.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npk-repository-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate NPK repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile publisher and API
+        run: |
+          python -m py_compile npk-repository/publisher/npk_repo.py
+          python -m py_compile npk-repository/backend/server.py
+      - name: Run repository tests
+        run: python -m unittest discover -s npk-repository/tests -v
+      - name: Validate public index
+        run: python npk-repository/publisher/npk_repo.py validate-index --index npk-repository/v1/index.json
+      - name: Validate Docker build context
+        run: |
+          test -s npk-repository/backend/Dockerfile
+          test -s npk-repository/backend/server.py
+          test -s npk-repository/v1/index.json
