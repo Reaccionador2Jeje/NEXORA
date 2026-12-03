@@ -64,35 +64,51 @@ pub fn parse_command(input: &str) -> Result<Option<Command>, String> {
         }
         "echo" => Command::Echo(rest.to_vec()),
         "sysinfo" | "system-info" => {
-            if !rest.is_empty() { return Err("usage: sysinfo".to_string()); }
+            if !rest.is_empty() {
+                return Err("usage: sysinfo".to_string());
+            }
             Command::SysInfo
         }
         "whoami" => {
-            if !rest.is_empty() { return Err("usage: whoami".to_string()); }
+            if !rest.is_empty() {
+                return Err("usage: whoami".to_string());
+            }
             Command::WhoAmI
         }
         "hostname" => {
-            if !rest.is_empty() { return Err("usage: hostname".to_string()); }
+            if !rest.is_empty() {
+                return Err("usage: hostname".to_string());
+            }
             Command::Hostname
         }
         "env" => {
-            if rest.len() > 1 { return Err("usage: env [NAME]".to_string()); }
+            if rest.len() > 1 {
+                return Err("usage: env [NAME]".to_string());
+            }
             Command::ShowEnv(rest.first().cloned())
         }
         "which" => {
-            if rest.len() != 1 { return Err("usage: which <program>".to_string()); }
+            if rest.len() != 1 {
+                return Err("usage: which <program>".to_string());
+            }
             Command::Which(rest[0].clone())
         }
         "mkdir" => {
-            if rest.len() != 1 { return Err("usage: mkdir <directory>".to_string()); }
+            if rest.len() != 1 {
+                return Err("usage: mkdir <directory>".to_string());
+            }
             Command::MakeDirectory(PathBuf::from(&rest[0]))
         }
         "touch" => {
-            if rest.len() != 1 { return Err("usage: touch <file>".to_string()); }
+            if rest.len() != 1 {
+                return Err("usage: touch <file>".to_string());
+            }
             Command::Touch(PathBuf::from(&rest[0]))
         }
         "cat" => {
-            if rest.len() != 1 { return Err("usage: cat <file>".to_string()); }
+            if rest.len() != 1 {
+                return Err("usage: cat <file>".to_string());
+            }
             Command::Cat(PathBuf::from(&rest[0]))
         }
         "pwd" => Command::Pwd,
