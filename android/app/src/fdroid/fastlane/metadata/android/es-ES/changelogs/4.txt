@@ -1,0 +1,6 @@
+NEXORA Android 0.4.0 — compilación F-Droid.
+- Runtime nativo NMR.
+- Espacio de trabajo privado.
+- Gestor local de paquetes NPK v1.
+- Sin permiso INTERNET ni inicio de sesión alojado.
+- Sin componentes binarios QEMU.
