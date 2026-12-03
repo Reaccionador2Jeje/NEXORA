@@ -8,7 +8,7 @@ The project is developed as a modular terminal engine first, so its command syst
 
 ## Android application
 
-The Android frontend runs **NEXORA Mobile Runtime (NMR)** as its default environment. NMR is an app-native runtime with its own private workspace, built-in command engine, and **NPK** package manager. It does not depend on Termux, PRoot, or QEMU. QEMU/Ubuntu remains an optional virtual-machine feature, separate from the native runtime.
+The Android frontend runs **NEXORA Mobile Runtime (NMR)** as its default environment. Android builds are split into a `standard` flavor (hosted account integration and optional QEMU VM) and an `fdroid` flavor (offline account adapter, no INTERNET permission, no bundled QEMU). NMR is an app-native runtime with its own private workspace, built-in command engine, and **NPK** package manager. It does not depend on Termux, PRoot, or QEMU. QEMU/Ubuntu remains an optional virtual-machine feature, separate from the native runtime.
 
 See [NEXORA Android Runtime](docs/ANDROID_RUNTIME.md) for architecture, commands, NPK v1 archive format, security boundaries, and the roadmap.
 
