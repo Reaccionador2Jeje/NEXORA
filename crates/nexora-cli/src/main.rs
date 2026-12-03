@@ -206,20 +206,40 @@ fn execute(command: Command, history: &[String]) -> Result<(), String> {
                 println!();
             }
         }
-        Command::CopyFile { source, destination } => {
+        Command::CopyFile {
+            source,
+            destination,
+        } => {
             fs::copy(&source, &destination).map_err(|error| {
-                format!("cannot copy '{}' to '{}': {error}", source.display(), destination.display())
+                format!(
+                    "cannot copy '{}' to '{}': {error}",
+                    source.display(),
+                    destination.display()
+                )
             })?;
         }
-        Command::MoveFile { source, destination } => {
+        Command::MoveFile {
+            source,
+            destination,
+        } => {
             fs::rename(&source, &destination).map_err(|error| {
-                format!("cannot move '{}' to '{}': {error}", source.display(), destination.display())
+                format!(
+                    "cannot move '{}' to '{}': {error}",
+                    source.display(),
+                    destination.display()
+                )
             })?;
         }
         Command::Stat(path) => {
             let metadata = fs::metadata(&path)
                 .map_err(|error| format!("cannot inspect '{}': {error}", path.display()))?;
-            let kind = if metadata.is_dir() { "directory" } else if metadata.is_file() { "file" } else { "other" };
+            let kind = if metadata.is_dir() {
+                "directory"
+            } else if metadata.is_file() {
+                "file"
+            } else {
+                "other"
+            };
             println!("Path: {}", path.display());
             println!("Type: {kind}");
             println!("Size: {} bytes", metadata.len());
@@ -380,7 +400,11 @@ fn print_tree_entries(directory: &std::path::Path, prefix: &str) {
     let count = entries.len();
     for (index, entry) in entries.into_iter().enumerate() {
         let last = index + 1 == count;
-        println!("{prefix}{}{}", if last { "└── " } else { "├── " }, entry.file_name().to_string_lossy());
+        println!(
+            "{prefix}{}{}",
+            if last { "└── " } else { "├── " },
+            entry.file_name().to_string_lossy()
+        );
         if entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false) {
             let child_prefix = format!("{prefix}{}", if last { "    " } else { "│   " });
             print_tree_entries(&entry.path(), &child_prefix);
