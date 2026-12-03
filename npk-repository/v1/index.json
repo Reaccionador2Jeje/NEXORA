@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "repository": {
+    "id": "nexora-official",
+    "name": "NEXORA Official Package Repository",
+    "description": "Official development repository for NEXORA Runtime packages.",
+    "maintainer": "AtDev",
+    "homepage": "https://github.com/Reaccionador2Jeje/NEXORA",
+    "indexUrl": "https://raw.githubusercontent.com/Reaccionador2Jeje/NEXORA/main/npk-repository/v1/index.json"
+  },
+  "generatedAt": "2026-12-03T00:00:00Z",
+  "security": {
+    "packageChecksum": "SHA-256",
+    "metadataSignature": "not-configured",
+    "signaturesRequired": false
+  },
+  "packages": []
+}
