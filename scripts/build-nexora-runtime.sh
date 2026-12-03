@@ -23,7 +23,8 @@ else
   git -C "$SOURCE" checkout --detach "$BUILDROOT_VERSION"
 fi
 
-cp "$ROOT/nexora-runtime/buildroot.config" "$SOURCE/.config"
+mkdir -p "$OUTPUT"
+cp "$ROOT/nexora-runtime/buildroot.config" "$OUTPUT/.config"
 make -C "$SOURCE" O="$OUTPUT" olddefconfig
 python3 "$ROOT/scripts/validate-nexora-config.py" "$OUTPUT/.config"
 make -C "$SOURCE" O="$OUTPUT" -j"$JOBS"
