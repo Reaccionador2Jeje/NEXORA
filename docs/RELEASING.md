@@ -29,7 +29,7 @@ On Linux, encode the keystore file with:
 
 Copy the output directly into the GitHub Actions secret. Do not paste it into issues, pull requests, chat messages, or source files.
 
-The release workflow decodes the keystore only into the temporary GitHub Actions runner.
+The release workflow decodes the keystore only into the temporary GitHub Actions runner. It builds the `standard` flavor and requires a successful QEMU Android bundle build from the exact tagged source commit.
 
 ## F-Droid
 
