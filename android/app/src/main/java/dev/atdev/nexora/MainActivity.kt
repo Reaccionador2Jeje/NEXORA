@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -130,12 +131,28 @@ class MainActivity : Activity() {
     }
 
     private fun buildInterface() {
+        // Keep the command prompt above Android's navigation bar and on-screen keyboard.
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         // Pure TTY presentation: no toolbar, drawer, cards, shortcut rail, or action buttons.
         val terminal = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xFF000000.toInt())
             setPadding(dp(8), dp(8), dp(8), dp(6))
             isFocusableInTouchMode = true
+            // Android 15 edge-to-edge can draw behind the three-button/gesture navigation area.
+            setOnApplyWindowInsetsListener { view, insets ->
+                val bottomInset = if (Build.VERSION.SDK_INT >= 30) {
+                    maxOf(
+                        insets.getInsets(WindowInsets.Type.navigationBars()).bottom,
+                        insets.getInsets(WindowInsets.Type.ime()).bottom
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    insets.systemWindowInsetBottom
+                }
+                view.setPadding(dp(8), dp(8), dp(8), dp(6) + bottomInset)
+                insets
+            }
         }
 
         output = TextView(this).apply {
@@ -162,6 +179,8 @@ class MainActivity : Activity() {
         val commandLine = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(56)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             setBackgroundColor(0xFF000000.toInt())
         }
         promptLabel = TextView(this).apply {
@@ -217,6 +236,7 @@ class MainActivity : Activity() {
         commandLine.addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
         terminal.addView(commandLine)
         setContentView(terminal)
+        terminal.requestApplyInsets()
         updateRuntimeStatus()
         updateFolderStatus()
     }
