@@ -51,7 +51,7 @@ jobs:
       - name: Verify tag matches Android version
         shell: bash
         run: |
-          VERSION="$(sed -n 's/.*versionName = "\\([^"]*\\)".*/\\1/p' android/app/build.gradle.kts)"
+          VERSION="$(grep -E 'versionName = "' android/app/build.gradle.kts | sed -E 's/.*versionName = "([^"]+)".*/\1/')"
           if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
             echo "Tag $GITHUB_REF_NAME does not match Android version v$VERSION"
             exit 1
@@ -130,8 +130,4 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" release-assets/* \\
-            --repo "$GITHUB_REPOSITORY" \\
-            --title "NEXORA $GITHUB_REF_NAME" \\
-            --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" release-assets/* --repo "$GITHUB_REPOSITORY" --title "NEXORA $GITHUB_REF_NAME" --generate-notes
