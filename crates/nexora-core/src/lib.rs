@@ -28,6 +28,10 @@ pub enum Command {
     MakeDirectory(PathBuf),
     Touch(PathBuf),
     Cat(PathBuf),
+    CopyFile { source: PathBuf, destination: PathBuf },
+    MoveFile { source: PathBuf, destination: PathBuf },
+    Stat(PathBuf),
+    Tree(Option<PathBuf>),
     External { program: String, args: Vec<String> },
 }
 
@@ -110,6 +114,30 @@ pub fn parse_command(input: &str) -> Result<Option<Command>, String> {
                 return Err("usage: cat <file>".to_string());
             }
             Command::Cat(PathBuf::from(&rest[0]))
+        }
+        "cp" | "copy" => {
+            if rest.len() != 2 {
+                return Err("usage: cp <source> <destination>".to_string());
+            }
+            Command::CopyFile { source: PathBuf::from(&rest[0]), destination: PathBuf::from(&rest[1]) }
+        }
+        "mv" | "move" => {
+            if rest.len() != 2 {
+                return Err("usage: mv <source> <destination>".to_string());
+            }
+            Command::MoveFile { source: PathBuf::from(&rest[0]), destination: PathBuf::from(&rest[1]) }
+        }
+        "stat" => {
+            if rest.len() != 1 {
+                return Err("usage: stat <path>".to_string());
+            }
+            Command::Stat(PathBuf::from(&rest[0]))
+        }
+        "tree" => {
+            if rest.len() > 1 {
+                return Err("usage: tree [directory]".to_string());
+            }
+            Command::Tree(rest.first().map(PathBuf::from))
         }
         "pwd" => Command::Pwd,
         "qemu-check" => {
@@ -308,6 +336,27 @@ mod tests {
                 args: vec!["status".to_string()],
             })
         );
+    }
+
+    #[test]
+    fn parses_filesystem_expansion_commands() {
+        assert_eq!(parse_command("cp source.txt backup.txt").unwrap(), Some(Command::CopyFile {
+            source: PathBuf::from("source.txt"), destination: PathBuf::from("backup.txt")
+        }));
+        assert_eq!(parse_command("mv old.txt new.txt").unwrap(), Some(Command::MoveFile {
+            source: PathBuf::from("old.txt"), destination: PathBuf::from("new.txt")
+        }));
+        assert_eq!(parse_command("stat notes.txt").unwrap(), Some(Command::Stat(PathBuf::from("notes.txt"))));
+        assert_eq!(parse_command("tree").unwrap(), Some(Command::Tree(None)));
+        assert_eq!(parse_command("tree projects").unwrap(), Some(Command::Tree(Some(PathBuf::from("projects")))));
+    }
+
+    #[test]
+    fn validates_filesystem_expansion_arguments() {
+        assert!(parse_command("cp only-one").is_err());
+        assert!(parse_command("mv a b c").is_err());
+        assert!(parse_command("stat").is_err());
+        assert!(parse_command("tree a b").is_err());
     }
 
     #[test]
