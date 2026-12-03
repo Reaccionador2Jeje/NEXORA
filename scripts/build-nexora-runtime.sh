@@ -47,6 +47,6 @@ cp "$ROOT/nexora-runtime/packages.lock" "$STAGE/packages.lock"
 } > "$STAGE/BUILD_INFO.txt"
 (
   cd "$STAGE"
-  sha256sum rootfs.tar packages.lock BUILD_INFO.txt > SHA256SUMS
+  sha256sum rootfs.tar packages.lock source-catalog.json BUILD_INFO.txt > SHA256SUMS
 )
 echo "NEXORA Runtime staged at $STAGE"
