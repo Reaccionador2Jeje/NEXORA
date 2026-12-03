@@ -202,7 +202,7 @@ fn execute(command: Command, history: &[String]) -> Result<(), String> {
             let contents = fs::read_to_string(&path)
                 .map_err(|error| format!("cannot read '{}': {error}", path.display()))?;
             print!("{contents}");
-            if !contents.ends_with('\\n') {
+            if !contents.ends_with('\n') {
                 println!();
             }
         }
