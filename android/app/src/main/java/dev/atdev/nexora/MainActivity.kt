@@ -199,21 +199,29 @@ class MainActivity : Activity() {
             setTextColor(0xFFFFFFFF.toInt())
             setHintTextColor(0xFF666666.toInt())
             hint = ""
-            imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            // Show a Go/Enter action on Android keyboards and keep the terminal in-place.
+            imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setBackgroundColor(0x00000000)
             setPadding(dp(4), 0, 0, 0)
             isFocusable = true
             isFocusableInTouchMode = true
-            setOnEditorActionListener { _, actionId, event ->
-                val enter = actionId == EditorInfo.IME_ACTION_DONE ||
-                    actionId == EditorInfo.IME_ACTION_SEND ||
-                    (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_UP)
-                if (enter) { submitCommand(); true } else false
+            setOnEditorActionListener { _, actionId, _ ->
+                val enter = actionId == EditorInfo.IME_ACTION_GO ||
+                    actionId == EditorInfo.IME_ACTION_DONE ||
+                    actionId == EditorInfo.IME_ACTION_SEND
+                if (enter) {
+                    submitCommand()
+                    true
+                } else false
             }
             setOnKeyListener { _, keyCode, event ->
                 if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                 when (keyCode) {
+                    KeyEvent.KEYCODE_ENTER -> {
+                        submitCommand()
+                        true
+                    }
                     KeyEvent.KEYCODE_DPAD_UP -> {
                         if (commandHistory.isNotEmpty()) {
                             historyIndex = (historyIndex - 1).coerceAtLeast(0)
@@ -234,6 +242,46 @@ class MainActivity : Activity() {
             }
         }
         commandLine.addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
+
+        // Touch-accessible PC-style terminal keys; the Android keyboard remains available too.
+        val keyStrip = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setFillViewport(false)
+            setBackgroundColor(0xFF080808.toInt())
+        }
+        val keyRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(3), 0, dp(3))
+        }
+        listOf("ESC", "TAB", "CTRL+C", "CTRL", "ALT", "↑", "↓", "←", "→", "HOME", "END", "ENTER").forEach { key ->
+            val keyView = TextView(this).apply {
+                text = key
+                textSize = 12f
+                typeface = Typeface.create("monospace", Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setTextColor(0xFFB8D8B8.toInt())
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = GradientDrawable().apply {
+                    setColor(0xFF182018.toInt())
+                    cornerRadius = dp(5).toFloat()
+                    setStroke(dp(1), 0xFF355535.toInt())
+                }
+                isFocusable = true
+                isClickable = true
+                setOnClickListener {
+                    if (key == "ENTER") submitCommand() else handleShortcut(key)
+                }
+            }
+            val keyParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)
+            ).apply { marginEnd = dp(5) }
+            keyRow.addView(keyView, keyParams)
+        }
+        keyStrip.addView(keyRow)
+        terminal.addView(keyStrip, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(46)
+        ))
         terminal.addView(commandLine)
         setContentView(terminal)
         terminal.requestApplyInsets()
