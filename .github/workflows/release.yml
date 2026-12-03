@@ -94,14 +94,14 @@ jobs:
           sha256sum --check SHA256SUMS
           cd "$GITHUB_WORKSPACE"
           test -s "$RUNNER_TEMP/nexora-qemu-android-arm64/qemu-system-aarch64"
-          mkdir -p android/app/src/main/assets/qemu/arm64-v8a android/app/src/main/jniLibs/arm64-v8a
-          install -m 0755 "$RUNNER_TEMP/nexora-qemu-android-arm64/qemu-system-aarch64" android/app/src/main/jniLibs/arm64-v8a/libqemu-system-aarch64.so
-          find "$RUNNER_TEMP/nexora-qemu-android-arm64" -maxdepth 1 -type f -name '*.so*' -exec install -m 0644 -t android/app/src/main/assets/qemu/arm64-v8a/ {} +
-          install -m 0644 "$RUNNER_TEMP/nexora-qemu-android-arm64/SHA256SUMS" android/app/src/main/assets/qemu/arm64-v8a/
-          mkdir -p android/app/src/main/assets/qemu/arm64-v8a/firmware
-          install -m 0644 "$RUNNER_TEMP/nexora-qemu-android-arm64/firmware/AAVMF_CODE.fd.gz" android/app/src/main/assets/qemu/arm64-v8a/firmware/
-          install -m 0644 "$RUNNER_TEMP/nexora-qemu-android-arm64/firmware/AAVMF_VARS.fd.gz" android/app/src/main/assets/qemu/arm64-v8a/firmware/
-          install -m 0644 "$RUNNER_TEMP/nexora-qemu-android-arm64/firmware/SHA256SUMS" android/app/src/main/assets/qemu/arm64-v8a/firmware/
+          mkdir -p android/app/src/standard/assets/qemu/arm64-v8a android/app/src/standard/jniLibs/arm64-v8a
+          install -m 0755 "$RUNNER_TEMP/nexora-qemu-android-arm64/qemu-system-aarch64" android/app/src/standard/jniLibs/arm64-v8a/libqemu-system-aarch64.so
+          find "$RUNNER_TEMP/nexora-qemu-android-arm64" -maxdepth 1 -type f -name '*.so*' -exec install -m 0644 -t android/app/src/standard/assets/qemu/arm64-v8a/ {} +
+          install -m 0644 "$RUNNER_TEMP/nexora-qemu-android-arm64/SHA256SUMS" android/app/src/standard/assets/qemu/arm64-v8a/
+          mkdir -p android/app/src/standard/assets/qemu/arm64-v8a/firmware
+          install -m 0644 "$RUNNER_TEMP/nexora-qemu-android-arm64/firmware/AAVMF_CODE.fd.gz" android/app/src/standard/assets/qemu/arm64-v8a/firmware/
+          install -m 0644 "$RUNNER_TEMP/nexora-qemu-android-arm64/firmware/AAVMF_VARS.fd.gz" android/app/src/standard/assets/qemu/arm64-v8a/firmware/
+          install -m 0644 "$RUNNER_TEMP/nexora-qemu-android-arm64/firmware/SHA256SUMS" android/app/src/standard/assets/qemu/arm64-v8a/firmware/
 
       - name: Prepare Android release signing key
         env:
