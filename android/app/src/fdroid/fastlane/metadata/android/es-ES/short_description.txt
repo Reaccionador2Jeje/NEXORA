@@ -1,1 +1,0 @@
-Terminal Android sin conexión con runtime nativo y paquetes NPK
