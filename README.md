@@ -10,7 +10,7 @@ The project is developed as a modular terminal engine first, so its command syst
 
 The Android frontend is now a **pure TTY console**: black terminal screen, monospace output, a shell prompt, and no toolbar, drawer, desktop, cards, or graphical action controls. It runs **NEXORA Mobile Runtime (NMR)** as its default environment. Android builds are split into a `standard` flavor (hosted account integration and optional QEMU VM) and an `fdroid` flavor (offline account adapter, no INTERNET permission, no bundled QEMU). NMR is an app-native runtime with its own private workspace, built-in command engine, and **NPK** package manager. It does not depend on Termux, PRoot, or QEMU. QEMU/Ubuntu remains an optional virtual-machine feature, separate from the native runtime.
 
-See [NEXORA Android Runtime](docs/ANDROID_RUNTIME.md) for architecture, commands, NPK v1 archive format, security boundaries, and the roadmap.
+See [NEXORA Android Runtime](docs/ANDROID_RUNTIME.md) for architecture, commands, NPK v1 archive format, security boundaries, and the roadmap.\n\nThe first [NPK remote repository implementation](npk-repository/README.md) is now in the repository: a versioned JSON index, read-only API, GitHub Release publisher, SHA-256 package records, and CI validation. Remote package installation is not yet enabled in NMR; metadata signing and client-side verification must be completed first.
 
 ## Releases and distribution
 
