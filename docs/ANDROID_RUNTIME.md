@@ -5,7 +5,8 @@ NMR is the native Android runtime for NEXORA. It runs inside the NEXORA Android 
 ## Architecture
 
 - **NMR Core:** Android-native command dispatcher and app-private filesystem workspace.
-- **NEXORA Shell:** the Android terminal frontend sends built-in commands to NMR.
+- **NEXORA TTY:** a full-screen, black, monospace console with a single shell prompt. It has no toolbar, side drawer, shortcut rail, cards, or graphical desktop controls.
+- **NEXORA Shell:** the terminal frontend sends built-in commands to NMR and keeps command output in a scrollable terminal buffer.
 - **NPK:** the first NEXORA package manager. It installs and removes versioned package payloads in the NEXORA prefix.
 - **NEXORA Prefix:** `files/nexora-runtime/prefix`, with package payloads stored under `packages/<name>/<version>`.
 - **Optional VM:** QEMU/Ubuntu remains an optional separate feature. It is not the default shell or a dependency of NMR.
@@ -56,7 +57,7 @@ Manifest example:
 }
 ```
 
-Use the **IMPORT NPK PACKAGE** action in the Android side menu to select a local `.npk` file. The app copies it into the private `packages-inbox` directory and installs it. Alternatively, place the archive in the NEXORA home directory and run:
+Run `npk-import` in the TTY to open Android's system file picker for a local `.npk` archive. The app copies it into the private `packages-inbox` directory and installs it. Run `folder-connect` to grant access to a shared Android folder through the system picker. Alternatively, place the archive in the NEXORA home directory and run:
 
 ```text
 pkg install hello.npk
@@ -85,3 +86,4 @@ Future work:
 - Built-in paths are constrained to the private runtime workspace.
 - NPK archives are checked for path traversal before extraction.
 - Network repository installation and executable package loading are not enabled in v1.
+- Android system pickers are invoked only by explicit TTY commands (`npk-import` and `folder-connect`); no in-app graphical menu is required.
