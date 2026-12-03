@@ -85,5 +85,5 @@ Future work:
 - No host shell is invoked by NMR.
 - Built-in paths are constrained to the private runtime workspace.
 - NPK archives are checked for path traversal before extraction.
-- Network repository installation and executable package loading are not enabled in v1.
+- Network repository installation and executable package loading are not enabled in NPK v1. The repository service is currently a development bootstrap; NMR must not install from it until Ed25519 signatures and a pinned trust key are implemented.
 - Android system pickers are invoked only by explicit TTY commands (`npk-import` and `folder-connect`); no in-app graphical menu is required.
