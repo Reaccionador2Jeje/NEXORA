@@ -1,25 +1,34 @@
 # NEXORA Android
 
-Native Android terminal powered by a standalone ARM64 Ubuntu virtual machine.
+Native Android TTY frontend for the independent NEXORA Linux userspace.
 
-## Open and build
+## Current architecture
 
-Open this directory in Android Studio with JDK 17 and Android SDK Platform 35. The distributable APK must be built by the GitHub Actions pipeline so it includes the verified Android/Bionic QEMU runtime and matching AAVMF firmware.
+- Android app UI: pure TTY terminal.
+- Bootstrap workspace: app-private files and NPK workspace management.
+- Linux userspace target: AArch64 Linux ABI with musl libc.
+- Runtime build: `../scripts/build-nexora-runtime.sh`.
+- Package source catalog: generated from real upstream Buildroot package recipes.
+- Guest distribution images, Ubuntu cloud disks, QEMU VM provisioning and distro-based fallbacks are retired.
 
-## QEMU Ubuntu runtime
+## Build the NEXORA userspace
 
-QEMU System Emulation is the only active Android Linux engine. PRoot is no longer downloaded, packaged, or selected by the Android installer.
+From the repository root:
 
-The build pipeline works in two stages:
-1. **Build QEMU for Android ARM64** with the official Android NDK and package its shared libraries plus AAVMF UEFI firmware.
-2. **Android CI** downloads that exact workflow artifact, verifies its checksums, places the runtime in APK assets, runs the Android unit tests, and builds the debug APK.
+```bash
+bash scripts/build-nexora-runtime.sh
+```
 
-The terminal commands are:
-- `qemu-check`: extract and verify QEMU, its shared libraries, and Android linker startup.
-- `install-ubuntu` (alias: `qemu-install`): install the bundled QEMU runtime, download and verify the official Ubuntu 24.04 ARM64 cloud disk, and prepare UEFI plus NoCloud first-boot media.
-- `qemu-start` / `qemu-stop`: start or stop the persistent headless VM.
-- `qemu-status` / `ubuntu-status`: show runtime and VM preparation state.
+The build creates `artifacts/nexora-runtime-aarch64/` containing the NEXORA rootfs archive, selected package lock, upstream source catalog, build information and SHA-256 checksums.
 
-After `qemu-start`, the terminal input and output are connected to Ubuntu's serial console. The initial VM build has networking disabled. A successful APK build verifies packaging and compilation; Ubuntu boot and persistence must still be tested on a physical ARM64 Android device.
+Buildroot is used only as a reproducible cross-build and upstream package integration framework. NEXORA does not import a Buildroot distribution image or another distribution's root filesystem.
 
-See [the QEMU Android architecture and acceptance criteria](../docs/QEMU_ANDROID_MIGRATION.md).
+## Android execution status
+
+The rootfs build and Android ELF execution are separate milestones. Android app sandbox rules can prevent ordinary Linux ELF programs from running from app-private writable storage. NEXORA will only expose full Linux command execution after its native execution backend passes tests on physical ARM64 Android devices.
+
+The small Kotlin workspace shell is explicitly a bootstrap workspace, not a substitute for GNU/Linux. The app must not claim that a package is installed or a Linux command ran unless the real upstream executable was installed and executed.
+
+## Android builds
+
+Open this directory in Android Studio with JDK 17 and Android SDK Platform 35, or use the repository's Android CI workflow. The `standard` and `fdroid` flavors currently have guest VM support disabled.
