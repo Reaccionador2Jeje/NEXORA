@@ -139,6 +139,57 @@ fn execute(command: Command, history: &[String]) -> Result<(), String> {
         }
         Command::Complete(prefix) => print_completions(&prefix),
         Command::Echo(parts) => println!("{}", parts.join(" ")),
+        Command::SysInfo => {
+            println!("NEXORA {VERSION}");
+            println!("OS: {} ({})", env::consts::OS, env::consts::ARCH);
+            println!("Family: {}", env::consts::FAMILY);
+            println!("Current directory: {}", env::current_dir().unwrap_or_default().display());
+            println!("Shell: NEXORA Rust CLI");
+        }
+        Command::WhoAmI => {
+            let user = env::var("USER").or_else(|_| env::var("USERNAME"))
+                .unwrap_or_else(|_| "unknown".to_string());
+            println!("{user}");
+        }
+        Command::Hostname => {
+            let host = env::var("HOSTNAME").or_else(|_| env::var("COMPUTERNAME"))
+                .or_else(|_| fs::read_to_string("/etc/hostname").map(|s| s.trim().to_string()))
+                .unwrap_or_else(|_| "unknown".to_string());
+            println!("{host}");
+        }
+        Command::ShowEnv(name) => {
+            if let Some(name) = name {
+                match env::var(&name) {
+                    Ok(value) => println!("{value}"),
+                    Err(_) => return Err(format!("environment variable '{name}' is not set or is not valid Unicode")),
+                }
+            } else {
+                let mut vars: Vec<_> = env::vars().collect();
+                vars.sort_by(|a, b| a.0.cmp(&b.0));
+                for (key, value) in vars { println!("{key}={value}"); }
+            }
+        }
+        Command::Which(program) => {
+            let found = find_program(&program);
+            match found {
+                Some(path) => println!("{}", path.display()),
+                None => return Err(format!("'{program}' was not found in PATH")),
+            }
+        }
+        Command::MakeDirectory(path) => {
+            fs::create_dir_all(&path)
+                .map_err(|error| format!("cannot create '{}': {error}", path.display()))?;
+        }
+        Command::Touch(path) => {
+            OpenOptions::new().create(true).append(true).open(&path)
+                .map_err(|error| format!("cannot create '{}': {error}", path.display()))?;
+        }
+        Command::Cat(path) => {
+            let contents = fs::read_to_string(&path)
+                .map_err(|error| format!("cannot read '{}': {error}", path.display()))?;
+            print!("{contents}");
+            if !contents.ends_with('\n') { println!(); }
+        }
         Command::QemuCheck => match qemu::check() {
             Ok(details) => println!("QEMU desktop runtime available\n{details}"),
             Err(error) => return Err(error),
@@ -214,6 +265,14 @@ fn print_completions(prefix: &str) {
         "qemu-install",
         "qemu-version",
         "qemu-start",
+        "sysinfo",
+        "whoami",
+        "hostname",
+        "env",
+        "which",
+        "mkdir",
+        "touch",
+        "cat",
     ];
 
     for command in builtins {
@@ -252,6 +311,29 @@ fn print_completions(prefix: &str) {
             println!("{candidate}");
         }
     }
+}
+
+fn find_program(program: &str) -> Option<PathBuf> {
+    let candidate = PathBuf::from(program);
+    if candidate.components().count() > 1 {
+        return candidate.is_file().then_some(candidate);
+    }
+
+    let paths = env::var_os("PATH")?;
+    for directory in env::split_paths(&paths) {
+        let path = directory.join(program);
+        if path.is_file() {
+            return Some(path);
+        }
+        #[cfg(windows)]
+        {
+            for extension in [".exe", ".cmd", ".bat", ".com"] {
+                let with_extension = directory.join(format!("{program}{extension}"));
+                if with_extension.is_file() { return Some(with_extension); }
+            }
+        }
+    }
+    None
 }
 
 fn history_file() -> Option<PathBuf> {
@@ -313,6 +395,14 @@ fn print_help() {
     println!("  history              Show saved command history");
     println!("  !N                   Run history entry number N");
     println!("  complete [prefix]    Suggest built-in and PATH commands");
+    println!("  sysinfo              Show operating system and runtime information");
+    println!("  whoami               Show the current user");
+    println!("  hostname             Show the computer name");
+    println!("  env [NAME]           List environment variables or show one value");
+    println!("  which <program>      Find a program in PATH");
+    println!("  mkdir <directory>    Create a directory");
+    println!("  touch <file>         Create an empty file if it does not exist");
+    println!("  cat <file>           Print a UTF-8 text file");
     println!("  qemu-check           Detect and verify desktop QEMU");
     println!("  qemu-install         Download and verify Ubuntu 24.04 VM disk");
     println!("  qemu-version         Show desktop QEMU version");
