@@ -19,7 +19,6 @@ file
 diffutils
 patch
 make
-cmake
 git
 curl
 wget
