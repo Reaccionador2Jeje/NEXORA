@@ -16,7 +16,7 @@ See [NEXORA Android Runtime](docs/ANDROID_RUNTIME.md) for architecture, commands
 
 - **GitHub Releases:** official tagged releases for Android and desktop builds. See [release instructions](docs/RELEASING.md).
 - **F-Droid:** metadata and compatibility work is underway. NEXORA is not yet published in the official F-Droid repository. See [F-Droid preparation](docs/FDROID.md).
-- **AtDev Store:** planned independent AtDev application catalog and repository. It will use signed repository metadata, checksums, source links, and transparent update provenance.
+- **AtDev Store:** planned independent AtDev application catalog and repository. It will use signed repository metadata, checksums, source links, and transparent update provenance. See [AtDev Store architecture](docs/ATDEV_STORE.md).
 
 Google Play is not a distribution target for NEXORA.
 
