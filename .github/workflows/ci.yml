@@ -11,6 +11,11 @@ on:
     types: [completed]
     branches: [main]
 
+# Collapse duplicate runs for the same commit and stop stale queued builds.
+concurrency:
+  group: nexora-ci-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: true
+
 permissions:
   actions: read
   contents: read
