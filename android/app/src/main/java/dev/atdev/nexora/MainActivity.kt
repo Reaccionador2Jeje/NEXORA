@@ -418,22 +418,24 @@ class MainActivity : Activity() {
         })
         panel.addView(hero)
 
-        val install = makeActionButton("↓  INSTALL OPTIONAL UBUNTU VM", 0xFF06243A.toInt(), 0xFF38BDF8.toInt(), true) {
-            decor.removeView(overlay)
-            installUbuntuRuntime()
+        if (BuildConfig.QEMU_FEATURE) {
+            val install = makeActionButton("↓  INSTALL OPTIONAL UBUNTU VM", 0xFF06243A.toInt(), 0xFF38BDF8.toInt(), true) {
+                decor.removeView(overlay)
+                installUbuntuRuntime()
+            }
+            val installParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
+            installParams.topMargin = dp(14)
+            panel.addView(install, installParams)
+    
+            val status = makeActionButton("◉  CHECK UBUNTU STATUS", 0xFFD5E7FF.toInt(), 0xFF263B5A.toInt(), false) {
+                appendLine(if (ubuntuRuntime.isInstalled()) "Ubuntu 24.04: installed and ready." else "Ubuntu 24.04: not installed.")
+                updateRuntimeStatus()
+                decor.removeView(overlay)
+            }
+            val statusParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
+            statusParams.topMargin = dp(8)
+            panel.addView(status, statusParams)
         }
-        val installParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
-        installParams.topMargin = dp(14)
-        panel.addView(install, installParams)
-
-        val status = makeActionButton("◉  CHECK UBUNTU STATUS", 0xFFD5E7FF.toInt(), 0xFF263B5A.toInt(), false) {
-            appendLine(if (ubuntuRuntime.isInstalled()) "Ubuntu 24.04: installed and ready." else "Ubuntu 24.04: not installed.")
-            updateRuntimeStatus()
-            decor.removeView(overlay)
-        }
-        val statusParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
-        statusParams.topMargin = dp(8)
-        panel.addView(status, statusParams)
 
         val section = TextView(this).apply {
             text = "CONNECTIONS"
@@ -770,7 +772,7 @@ class MainActivity : Activity() {
         appendLine("NPK package manager: READY")
         appendLine("Your Terminal. Your Universe.")
         appendLine("")
-        appendLine("Ubuntu/QEMU virtual machine: OPTIONAL (${if (ubuntuRuntime.isInstalled()) "PREPARED" else "NOT INSTALLED"})")
+        if (BuildConfig.QEMU_FEATURE) appendLine("Ubuntu/QEMU virtual machine: OPTIONAL (${if (ubuntuRuntime.isInstalled()) "PREPARED" else "NOT INSTALLED"})")
         appendLine("Type 'runtime' for runtime details or 'help' for commands.")
         promptLabel.text = prompt
         updateRuntimeStatus()
@@ -798,19 +800,19 @@ class MainActivity : Activity() {
             "help" -> {
                 appendLine("NEXORA native commands: runtime, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
                 appendLine("NPK: pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>")
-                appendLine("Optional VM: qemu-check, qemu-install, qemu-start, qemu-stop, qemu-status; guest <command>")
+                if (BuildConfig.QEMU_FEATURE) appendLine("Optional VM: qemu-check, qemu-install, qemu-start, qemu-stop, qemu-status; guest <command>")
             }
             "version" -> appendLine("NEXORA Android 0.4.0 — NMR / NPK")
             "clear", "cls" -> output.text = ""
-            "install-ubuntu", "qemu-install" -> installUbuntuRuntime()
+            "install-ubuntu", "qemu-install" -> if (BuildConfig.QEMU_FEATURE) installUbuntuRuntime() else appendLine("Ubuntu VM is not included in this F-Droid build.")
             "ubuntu-status" -> appendLine(
                 if (ubuntuRuntime.isInstalled()) "QEMU Ubuntu ARM64 VM: prepared"
                 else "QEMU Ubuntu ARM64 VM: not installed"
             )
-            "qemu-check" -> checkQemuRuntime()
-            "qemu-start" -> startQemuVm()
-            "qemu-stop" -> stopQemuVm()
-            "qemu-status" -> {
+            "qemu-check" -> if (BuildConfig.QEMU_FEATURE) checkQemuRuntime() else appendLine("QEMU is not included in this F-Droid build.")
+            "qemu-start" -> if (BuildConfig.QEMU_FEATURE) startQemuVm() else appendLine("QEMU is not included in this F-Droid build.")
+            "qemu-stop" -> if (BuildConfig.QEMU_FEATURE) stopQemuVm() else appendLine("QEMU is not included in this F-Droid build.")
+            "qemu-status" -> if (BuildConfig.QEMU_FEATURE) {
                 val diskReady = File(filesDir, "qemu/vm/ubuntu-24.04-arm64.qcow2").isFile
                 val seedReady = File(filesDir, "qemu/vm/cidata.img").isFile
                 val qemuReady = File(filesDir, "qemu/arm64-v8a/qemu-system-aarch64").isFile
@@ -823,7 +825,7 @@ class MainActivity : Activity() {
             }
             "exit", "logout" -> if (qemuVmActive) stopQemuVm()
                 else appendLine("QEMU Ubuntu VM is stopped.")
-            "guest" -> {
+            "guest" -> if (BuildConfig.QEMU_FEATURE) {
                 if (qemuVmActive) sendQemuInput(argument)
                 else appendLine("Optional Ubuntu VM is not running. Start it with qemu-start.")
             }
