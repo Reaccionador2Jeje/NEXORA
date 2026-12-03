@@ -1,0 +1,137 @@
+name: NEXORA Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  desktop:
+    name: Build CLI (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: nexora-linux-x86_64
+            binary: target/release/nex
+          - os: windows-latest
+            asset: nexora-windows-x86_64.exe
+            binary: target/release/nex.exe
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build CLI
+        run: cargo build --workspace --release
+      - name: Stage release binary
+        shell: bash
+        run: |
+          mkdir -p release
+          cp "${{ matrix.binary }}" "release/${{ matrix.asset }}"
+      - name: Upload CLI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.os }}
+          path: release/*
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    name: Build signed Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Verify tag matches Android version
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's/.*versionName = "\\([^"]*\\)".*/\\1/p' android/app/build.gradle.kts)"
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match Android version v$VERSION"
+            exit 1
+          fi
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NEXORA_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.NEXORA_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NEXORA_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.NEXORA_RELEASE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "Missing required Actions secret for Android release signing: $name"
+              exit 1
+            fi
+          done
+          KEYSTORE_PATH="$RUNNER_TEMP/nexora-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          {
+            echo "NEXORA_RELEASE_STORE_FILE=$KEYSTORE_PATH"
+            echo "NEXORA_RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "NEXORA_RELEASE_KEY_ALIAS=$KEY_ALIAS"
+            echo "NEXORA_RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: Run Android tests and build release APK
+        working-directory: android
+        run: |
+          gradle testDebugUnitTest
+          gradle assembleRelease
+      - name: Stage Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          mkdir -p release
+          cp "$APK" release/nexora-android-universal.apk
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: release/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: sha256sum * > SHA256SUMS
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release-assets/* \\
+            --repo "$GITHUB_REPOSITORY" \\
+            --title "NEXORA $GITHUB_REF_NAME" \\
+            --generate-notes
