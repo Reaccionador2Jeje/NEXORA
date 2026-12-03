@@ -8,6 +8,7 @@ on:
       - "nexora-runtime/**"
       - "scripts/build-nexora-runtime.sh"
       - "scripts/validate-nexora-config.py"
+      - "scripts/generate-nexora-package-catalog.py"
       - ".github/workflows/build-nexora-runtime.yml"
 
 permissions:
