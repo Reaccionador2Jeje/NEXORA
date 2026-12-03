@@ -613,6 +613,16 @@ class MainActivity : Activity() {
         startActivityForResult(intent, 7403)
     }
 
+    private fun openRootfsPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/x-tar", "application/octet-stream"))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, 7404)
+    }
+
     @Deprecated("Use the Activity Result API in a future UI refactor")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -658,6 +668,24 @@ class MainActivity : Activity() {
                 result.lines.forEach(::appendLine)
             } catch (error: Exception) {
                 appendLine("NPK import failed: ${error.message ?: "unknown error"}")
+            }
+        } else if (requestCode == 7404 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                input.isEnabled = false
+                appendLine("Importing and validating the NEXORA AArch64/musl root filesystem...")
+                val source = contentResolver.openInputStream(uri) ?: error("could not open selected rootfs archive")
+                source.use { NexoraRootfsArchive.install(it, File(filesDir, "nexora-runtime")) }
+                appendLine("NEXORA rootfs installed and validated.")
+                appendLine("Archive: files/nexora-runtime/rootfs.tar")
+                appendLine("The Android ELF execution backend is still pending device-level validation.")
+                updateRuntimeStatus()
+            } catch (error: Exception) {
+                appendLine("NEXORA rootfs import failed: ${error.message ?: "unknown error"}")
+            } finally {
+                input.isEnabled = true
+                promptLabel.text = prompt
+                input.requestFocus()
             }
         }
     }
@@ -795,6 +823,7 @@ class MainActivity : Activity() {
             "version" -> appendLine("NEXORA Android 0.4.0 — TTY / NMR / NPK")
             "clear", "cls" -> output.text = ""
             "npk-import" -> openNpkPicker()
+            "rootfs-import" -> openRootfsPicker()
             "folder-connect" -> openAndroidFolderPicker()
             "install-ubuntu", "qemu-install" -> if (BuildConfig.QEMU_FEATURE) installUbuntuRuntime() else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
             "ubuntu-status" -> if (BuildConfig.QEMU_FEATURE) appendLine(
