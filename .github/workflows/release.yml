@@ -68,7 +68,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -131,7 +131,7 @@ jobs:
       - name: Run standard Android tests and build signed release APK
         working-directory: android
         run: |
-          gradle testStandardReleaseUnitTest
+          gradle testStandardDebugUnitTest
           gradle assembleStandardRelease
 
       - name: Stage Android APK
