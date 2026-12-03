@@ -671,22 +671,27 @@ class MainActivity : Activity() {
             }
         } else if (requestCode == 7404 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
-            try {
-                input.isEnabled = false
-                appendLine("Importing and validating the NEXORA AArch64/musl root filesystem...")
-                val source = contentResolver.openInputStream(uri) ?: error("could not open selected rootfs archive")
-                source.use { NexoraRootfsArchive.install(it, File(filesDir, "nexora-runtime")) }
-                appendLine("NEXORA rootfs installed and validated.")
-                appendLine("Archive: files/nexora-runtime/rootfs.tar")
-                appendLine("The Android ELF execution backend is still pending device-level validation.")
-                updateRuntimeStatus()
-            } catch (error: Exception) {
-                appendLine("NEXORA rootfs import failed: ${error.message ?: "unknown error"}")
-            } finally {
-                input.isEnabled = true
-                promptLabel.text = prompt
-                input.requestFocus()
-            }
+            input.isEnabled = false
+            appendLine("Importing and validating the NEXORA AArch64/musl root filesystem...")
+            Thread {
+                val result = runCatching {
+                    val source = contentResolver.openInputStream(uri) ?: error("could not open selected rootfs archive")
+                    source.use { NexoraRootfsArchive.install(it, File(filesDir, "nexora-runtime")) }
+                }
+                runOnUiThread {
+                    result.onSuccess {
+                        appendLine("NEXORA rootfs installed and validated.")
+                        appendLine("Archive: files/nexora-runtime/rootfs.tar")
+                        appendLine("The Android ELF execution backend is still pending device-level validation.")
+                        updateRuntimeStatus()
+                    }.onFailure { error ->
+                        appendLine("NEXORA rootfs import failed: ${error.message ?: "unknown error"}")
+                    }
+                    input.isEnabled = true
+                    promptLabel.text = prompt
+                    input.requestFocus()
+                }
+            }.start()
         }
     }
 
@@ -816,7 +821,7 @@ class MainActivity : Activity() {
             "help" -> {
                 appendLine("NEXORA TTY workspace: runtime, runtime-status, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
                 appendLine("NPK: pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>")
-                appendLine("TTY tools: npk-import (select a .npk archive), folder-connect (grant shared-folder access)")
+                appendLine("TTY tools: npk-import (select a .npk archive), rootfs-import (install rootfs.tar), folder-connect (grant shared-folder access)")
                 appendLine("Linux userspace: independent AArch64/musl build; native ELF execution is being integrated.")
             }
             "runtime-status" -> appendLine(if (linuxRuntime.isInstalled()) "NEXORA AArch64/musl rootfs archive: present; ELF execution backend pending." else "NEXORA AArch64/musl rootfs: not installed. Build the NEXORA Runtime workflow first.")
