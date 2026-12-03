@@ -12,7 +12,7 @@ NEXORA provides a dedicated `fdroid` Android product flavor. It is designed to k
 - Source: https://github.com/Reaccionador2Jeje/NEXORA
 - F-Droid flavor: `fdroid`
 - Build task: `assembleFdroidRelease`
-- Metadata: `fastlane/metadata/android/`
+- Metadata: `android/src/fdroid/fastlane/metadata/android/` (flavor-specific), with the generic fallback under `fastlane/metadata/android/`
 
 ## F-Droid flavor isolation
 
