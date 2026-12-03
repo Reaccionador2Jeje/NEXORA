@@ -158,9 +158,9 @@ class NexoraMobileRuntime(context: Context) {
                             val output = File(staging, relative).canonicalFile
                             require(output.path.startsWith(staging.canonicalPath + File.separator)) { "payload path escapes staging" }
                             output.parentFile?.mkdirs()
-                            val written = FileOutputStream(output).use { zip.copyTo(it) }
+                            val remaining = 64L * 1024L * 1024L - expandedBytes
+                            val written = FileOutputStream(output).use { copyEntryLimited(zip, it, remaining) }
                             expandedBytes += written
-                            require(expandedBytes <= 64L * 1024L * 1024L) { "expanded package exceeds the 64 MiB extraction limit" }
                         }
                     }
                     zip.closeEntry()
@@ -182,6 +182,23 @@ class NexoraMobileRuntime(context: Context) {
         } finally {
             staging.deleteRecursively()
         }
+    }
+
+    private fun copyEntryLimited(
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        limit: Long
+    ): Long {
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= limit) { "expanded package exceeds the 64 MiB extraction limit" }
+            output.write(buffer, 0, count)
+        }
+        return total
     }
 
     private fun readEntryLimited(input: java.io.InputStream, limit: Int): ByteArray {
