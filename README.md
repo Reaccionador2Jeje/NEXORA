@@ -29,7 +29,7 @@ The Android app now selects QEMU System Emulation as its Linux runtime. Android 
 Current foundation:
 - Rust workspace with a reusable command-engine library.
 - Interactive CLI named `nex`.
-- Built-in commands: `help`, `version`, `clear`, `echo`, `pwd`, `ls`, `cd`, `history`, and `complete`.
+- Built-in commands: `help`, `version`, `clear`, `echo`, `pwd`, `ls`, `cd`, `history`, `complete`, `sysinfo`, `whoami`, `hostname`, `env`, `which`, `mkdir`, `touch`, and `cat`.
 - Persistent command history (up to 500 entries).
 - History recall using `!N`.
 - Command suggestions from built-ins and executables found in `PATH`.
@@ -115,3 +115,8 @@ NEXORA is distributed under the MIT License. See [LICENSE](LICENSE).
 NEXORA's terminal and shell workflows remain independent of Walletie. Optional ecosystem features may integrate after AtDev identity compatibility is available.
 
 Walletie V1 currently accepts AtDev Cloud HS256 tokens only; other identity systems need the documented SSO bridge first. See the [Walletie integration matrix](https://github.com/Reaccionador2Jeje/Walletie/blob/main/docs/INTEGRATION_MATRIX.md).
+
+
+## Command reference
+
+See [docs/COMMAND_REFERENCE.md](docs/COMMAND_REFERENCE.md) for the built-in command reference and platform notes.
