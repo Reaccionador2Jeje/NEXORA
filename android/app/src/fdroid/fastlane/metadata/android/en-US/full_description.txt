@@ -1,0 +1,18 @@
+NEXORA is an Android terminal environment with its own runtime running inside the app's private sandbox.
+
+FEATURES
+• NEXORA Mobile Runtime (NMR), integrated into the app.
+• Private workspace for files and directories.
+• Built-in commands for managing the environment.
+• Local NPK package manager for data and resource packages.
+• Works without an internet connection.
+
+COMMANDS
+Includes help, runtime, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, and env. The NPK manager can list, install, inspect, and remove local packages.
+
+PRIVACY
+This build does not request the INTERNET permission, does not include hosted account sign-in, and does not include the QEMU virtual machine. NEXORA does not require root, Termux, or PRoot.
+
+NPK v1 packages install data and resources; they do not execute Linux ELF binaries or arbitrary scripts.
+
+Source code: https://github.com/Reaccionador2Jeje/NEXORA
