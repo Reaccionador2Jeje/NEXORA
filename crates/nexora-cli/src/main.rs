@@ -143,16 +143,21 @@ fn execute(command: Command, history: &[String]) -> Result<(), String> {
             println!("NEXORA {VERSION}");
             println!("OS: {} ({})", env::consts::OS, env::consts::ARCH);
             println!("Family: {}", env::consts::FAMILY);
-            println!("Current directory: {}", env::current_dir().unwrap_or_default().display());
+            println!(
+                "Current directory: {}",
+                env::current_dir().unwrap_or_default().display()
+            );
             println!("Shell: NEXORA Rust CLI");
         }
         Command::WhoAmI => {
-            let user = env::var("USER").or_else(|_| env::var("USERNAME"))
+            let user = env::var("USER")
+                .or_else(|_| env::var("USERNAME"))
                 .unwrap_or_else(|_| "unknown".to_string());
             println!("{user}");
         }
         Command::Hostname => {
-            let host = env::var("HOSTNAME").or_else(|_| env::var("COMPUTERNAME"))
+            let host = env::var("HOSTNAME")
+                .or_else(|_| env::var("COMPUTERNAME"))
                 .or_else(|_| fs::read_to_string("/etc/hostname").map(|s| s.trim().to_string()))
                 .unwrap_or_else(|_| "unknown".to_string());
             println!("{host}");
@@ -161,12 +166,18 @@ fn execute(command: Command, history: &[String]) -> Result<(), String> {
             if let Some(name) = name {
                 match env::var(&name) {
                     Ok(value) => println!("{value}"),
-                    Err(_) => return Err(format!("environment variable '{name}' is not set or is not valid Unicode")),
+                    Err(_) => {
+                        return Err(format!(
+                            "environment variable '{name}' is not set or is not valid Unicode"
+                        ))
+                    }
                 }
             } else {
                 let mut vars: Vec<_> = env::vars().collect();
                 vars.sort_by(|a, b| a.0.cmp(&b.0));
-                for (key, value) in vars { println!("{key}={value}"); }
+                for (key, value) in vars {
+                    println!("{key}={value}");
+                }
             }
         }
         Command::Which(program) => {
@@ -181,7 +192,10 @@ fn execute(command: Command, history: &[String]) -> Result<(), String> {
                 .map_err(|error| format!("cannot create '{}': {error}", path.display()))?;
         }
         Command::Touch(path) => {
-            OpenOptions::new().create(true).append(true).open(&path)
+            OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&path)
                 .map_err(|error| format!("cannot create '{}': {error}", path.display()))?;
         }
         Command::Cat(path) => {
@@ -329,7 +343,9 @@ fn find_program(program: &str) -> Option<PathBuf> {
         {
             for extension in [".exe", ".cmd", ".bat", ".com"] {
                 let with_extension = directory.join(format!("{program}{extension}"));
-                if with_extension.is_file() { return Some(with_extension); }
+                if with_extension.is_file() {
+                    return Some(with_extension);
+                }
             }
         }
     }
