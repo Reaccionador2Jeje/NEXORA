@@ -754,9 +754,9 @@ class MainActivity : Activity() {
     private fun printWelcome() {
         output.text = ""
         appendLine("NEXORA 0.4.0 — ANDROID TTY")
-        appendLine("NEXORA Mobile Runtime (NMR): ACTIVE")
+        appendLine("NEXORA Mobile workspace: ACTIVE")
         appendLine("Home: ${nexoraRuntime.home.absolutePath}")
-        appendLine("NPK package manager: READY")
+        appendLine("NPK workspace manager: READY")
         appendLine("Pure TTY interface — no graphical desktop")
         appendLine("Your Terminal. Your Universe.")
         appendLine("")
@@ -786,11 +786,12 @@ class MainActivity : Activity() {
 
         when (command) {
             "help" -> {
-                appendLine("NEXORA TTY commands: runtime, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
+                appendLine("NEXORA TTY workspace: runtime, runtime-status, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
                 appendLine("NPK: pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>")
                 appendLine("TTY tools: npk-import (select a .npk archive), folder-connect (grant shared-folder access)")
-                if (BuildConfig.QEMU_FEATURE) appendLine("Guest VM commands are retired; NEXORA Runtime is built independently.")
+                appendLine("Linux userspace: independent AArch64/musl build; native ELF execution is being integrated.")
             }
+            "runtime-status" -> appendLine(if (linuxRuntime.isInstalled()) "NEXORA AArch64/musl rootfs archive: present; ELF execution backend pending." else "NEXORA AArch64/musl rootfs: not installed. Build the NEXORA Runtime workflow first.")
             "version" -> appendLine("NEXORA Android 0.4.0 — TTY / NMR / NPK")
             "clear", "cls" -> output.text = ""
             "npk-import" -> openNpkPicker()
