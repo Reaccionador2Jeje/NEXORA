@@ -1,0 +1,6 @@
+NEXORA Android 0.4.0 — F-Droid build.
+- Native NMR runtime.
+- Private workspace.
+- Local NPK v1 package manager.
+- No INTERNET permission or hosted sign-in.
+- No QEMU binary payload.
