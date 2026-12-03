@@ -121,20 +121,20 @@ jobs:
           cd /tmp/nexora-qemu-android-arm64
           test -s qemu-system-aarch64
           cd "$GITHUB_WORKSPACE/android"
-          mkdir -p app/src/main/assets/qemu/arm64-v8a app/src/main/jniLibs/arm64-v8a
+          mkdir -p app/src/standard/assets/qemu/arm64-v8a app/src/standard/jniLibs/arm64-v8a
           # Executables must come from the signed APK native-library directory.
           # Android 10+ denies execve() from writable app filesDir, even after chmod.
           install -m 0755 /tmp/nexora-qemu-android-arm64/qemu-system-aarch64 \
-            app/src/main/jniLibs/arm64-v8a/libqemu-system-aarch64.so
+            app/src/standard/jniLibs/arm64-v8a/libqemu-system-aarch64.so
           find /tmp/nexora-qemu-android-arm64 -maxdepth 1 -type f -name '*.so*' \
-            -exec install -m 0644 -t app/src/main/assets/qemu/arm64-v8a/ {} +
-          install -m 0644 /tmp/nexora-qemu-android-arm64/SHA256SUMS app/src/main/assets/qemu/arm64-v8a/
-          mkdir -p app/src/main/assets/qemu/arm64-v8a/firmware
-          install -m 0644 /tmp/nexora-qemu-android-arm64/firmware/AAVMF_CODE.fd.gz app/src/main/assets/qemu/arm64-v8a/firmware/
-          install -m 0644 /tmp/nexora-qemu-android-arm64/firmware/AAVMF_VARS.fd.gz app/src/main/assets/qemu/arm64-v8a/firmware/
-          install -m 0644 /tmp/nexora-qemu-android-arm64/firmware/SHA256SUMS app/src/main/assets/qemu/arm64-v8a/firmware/
-          test -s app/src/main/jniLibs/arm64-v8a/libqemu-system-aarch64.so
-          test -s app/src/main/assets/qemu/arm64-v8a/SHA256SUMS
+            -exec install -m 0644 -t app/src/standard/assets/qemu/arm64-v8a/ {} +
+          install -m 0644 /tmp/nexora-qemu-android-arm64/SHA256SUMS app/src/standard/assets/qemu/arm64-v8a/
+          mkdir -p app/src/standard/assets/qemu/arm64-v8a/firmware
+          install -m 0644 /tmp/nexora-qemu-android-arm64/firmware/AAVMF_CODE.fd.gz app/src/standard/assets/qemu/arm64-v8a/firmware/
+          install -m 0644 /tmp/nexora-qemu-android-arm64/firmware/AAVMF_VARS.fd.gz app/src/standard/assets/qemu/arm64-v8a/firmware/
+          install -m 0644 /tmp/nexora-qemu-android-arm64/firmware/SHA256SUMS app/src/standard/assets/qemu/arm64-v8a/firmware/
+          test -s app/src/standard/jniLibs/arm64-v8a/libqemu-system-aarch64.so
+          test -s app/src/standard/assets/qemu/arm64-v8a/SHA256SUMS
 
       # This Gradle test/build also compiles the native NMR and NPK Android sources.
       - name: Verify Android VM provisioning unit tests
@@ -168,6 +168,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nexora-android-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
