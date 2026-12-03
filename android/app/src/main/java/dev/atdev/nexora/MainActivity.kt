@@ -130,174 +130,93 @@ class MainActivity : Activity() {
     }
 
     private fun buildInterface() {
-        // Main terminal workspace: compact controls at the top, console fills the rest.
-        val frame = FrameLayout(this).apply {
-            setBackgroundColor(0xFF080D19.toInt())
-        }
-        val root = LinearLayout(this).apply {
+        // Pure TTY presentation: no toolbar, drawer, cards, shortcut rail, or action buttons.
+        val terminal = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(7), dp(12), dp(10))
+            setBackgroundColor(0xFF000000.toInt())
+            setPadding(dp(8), dp(8), dp(8), dp(6))
+            isFocusableInTouchMode = true
         }
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), dp(2), dp(2), dp(7))
+        output = TextView(this).apply {
+            textSize = 14f
+            typeface = Typeface.create("monospace", Typeface.NORMAL)
+            setTextColor(0xFFE0E0E0.toInt())
+            setTextIsSelectable(true)
+            setLineSpacing(0f, 1.05f)
+            setPadding(dp(2), dp(2), dp(2), dp(8))
         }
-        val menuButton = TextView(this).apply {
-            text = "☰"
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFB8D8F5.toInt())
-            background = roundedBackground(intArrayOf(0xFF172338.toInt(), 0xFF172338.toInt()), 12)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { openSideMenu() }
+        scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            setBackgroundColor(0xFF000000.toInt())
+            addView(output, ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
         }
-        header.addView(menuButton, LinearLayout.LayoutParams(dp(42), dp(40)))
-        val brandColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), 0, 0, 0)
-        }
-        brandColumn.addView(TextView(this).apply {
-            text = "NEXORA"
-            textSize = 19f
-            letterSpacing = 0.08f
-            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
-            setTextColor(0xFFEAF5FF.toInt())
-        })
-        brandColumn.addView(TextView(this).apply {
-            text = "YOUR TERMINAL. YOUR UNIVERSE."
-            textSize = 8f
-            letterSpacing = 0.12f
-            setTextColor(0xFF7186A8.toInt())
-        })
-        header.addView(brandColumn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(makePill("●  ANDROID", 0xFF86EFAC.toInt(), 0xFF102B28.toInt()))
-        root.addView(header)
+        terminal.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
 
-        // Prompt stays directly below the app bar for fast command entry.
-        val promptRow = LinearLayout(this).apply {
+        val commandLine = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(2), dp(5), dp(2))
-            background = roundedBackground(intArrayOf(0xFF172A40.toInt(), 0xFF132238.toInt()), 14)
+            setBackgroundColor(0xFF000000.toInt())
         }
         promptLabel = TextView(this).apply {
             text = prompt
-            textSize = 10f
+            textSize = 13f
             typeface = Typeface.create("monospace", Typeface.BOLD)
-            setTextColor(0xFF86EFAC.toInt())
-            maxWidth = dp(105)
+            setTextColor(0xFF55FF55.toInt())
             isSingleLine = true
         }
-        promptRow.addView(promptLabel)
+        commandLine.addView(promptLabel)
+
         input = EditText(this).apply {
             setSingleLine(true)
-            textSize = 13f
+            textSize = 14f
             typeface = Typeface.create("monospace", Typeface.NORMAL)
             setTextColor(0xFFFFFFFF.toInt())
-            setHintTextColor(0xFF71819D.toInt())
-            hint = "Command…"
-            imeOptions = EditorInfo.IME_ACTION_SEND
+            setHintTextColor(0xFF666666.toInt())
+            hint = ""
+            imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setBackgroundColor(0x00000000)
-            setPadding(dp(6), 0, dp(3), 0)
+            setPadding(dp(4), 0, 0, 0)
+            isFocusable = true
+            isFocusableInTouchMode = true
             setOnEditorActionListener { _, actionId, event ->
-                val enter = actionId == EditorInfo.IME_ACTION_SEND ||
-                    actionId == EditorInfo.IME_ACTION_DONE ||
+                val enter = actionId == EditorInfo.IME_ACTION_DONE ||
+                    actionId == EditorInfo.IME_ACTION_SEND ||
                     (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_UP)
                 if (enter) { submitCommand(); true } else false
             }
-        }
-        promptRow.addView(input, LinearLayout.LayoutParams(0, dp(46), 1f))
-        val runButton = TextView(this).apply {
-            text = "➤"
-            textSize = 18f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF071827.toInt())
-            background = roundedBackground(intArrayOf(0xFF7DD3FC.toInt(), 0xFF38BDF8.toInt()), 11)
-            setOnClickListener { submitCommand() }
-        }
-        promptRow.addView(runButton, LinearLayout.LayoutParams(dp(42), dp(40)))
-        root.addView(promptRow)
-
-        // Keyboard rail is immediately accessible, above the terminal output.
-        val shortcutsScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            setPadding(0, dp(5), 0, dp(7))
-        }
-        val shortcuts = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val keys = listOf("ESC", "TAB", "CTRL", "ALT", "←", "→", "↑", "↓", "HOME", "END", "/", "-", "|", "~", "Ctrl+C")
-        keys.forEach { key ->
-            val keyView = TextView(this).apply {
-                text = key
-                textSize = 10f
-                typeface = Typeface.create("monospace", Typeface.BOLD)
-                gravity = Gravity.CENTER
-                setTextColor(0xFFCBDAEF.toInt())
-                setPadding(dp(10), dp(7), dp(10), dp(7))
-                background = roundedBackground(intArrayOf(0xFF1B2940.toInt(), 0xFF152136.toInt()), 9)
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { handleShortcut(key) }
+            setOnKeyListener { _, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP -> {
+                        if (commandHistory.isNotEmpty()) {
+                            historyIndex = (historyIndex - 1).coerceAtLeast(0)
+                            setText(commandHistory[historyIndex])
+                            setSelection(text.length)
+                        }
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        historyIndex = (historyIndex + 1).coerceAtMost(commandHistory.size)
+                        setText(commandHistory.getOrNull(historyIndex).orEmpty())
+                        setSelection(text.length)
+                        true
+                    }
+                    KeyEvent.KEYCODE_ESCAPE -> { text.clear(); true }
+                    else -> false
+                }
             }
-            val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34))
-            params.marginEnd = dp(5)
-            shortcuts.addView(keyView, params)
         }
-        shortcutsScroll.addView(shortcuts)
-        root.addView(shortcutsScroll)
-
-        // The terminal receives all remaining height.
-        val terminalPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundedBackground(intArrayOf(0xFF101A2A.toInt(), 0xFF0D1523.toInt()), 18)
-            setPadding(dp(8), dp(8), dp(8), dp(6))
-        }
-        val terminalHeader = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(1), dp(4), dp(5))
-        }
-        terminalHeader.addView(TextView(this).apply {
-            text = "TERMINAL"
-            textSize = 10f
-            letterSpacing = 0.13f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFFE2EDFC.toInt())
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        terminalHeader.addView(makePill("●  LIVE", 0xFF86EFAC.toInt(), 0xFF142B2A.toInt()))
-        terminalPanel.addView(terminalHeader)
-
-        scroll = ScrollView(this).apply {
-            isFillViewport = true
-            setClipToPadding(false)
-            setPadding(0, dp(2), 0, dp(3))
-        }
-        output = TextView(this).apply {
-            textSize = 12.5f
-            typeface = Typeface.create("monospace", Typeface.NORMAL)
-            setTextColor(0xFFDCE7F5.toInt())
-            setTextIsSelectable(true)
-            setLineSpacing(dp(3).toFloat(), 1f)
-            setPadding(dp(7), dp(6), dp(7), dp(10))
-        }
-        scroll.addView(output)
-        terminalPanel.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-        root.addView(terminalPanel, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-
-        frame.addView(root, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-        ))
-        setContentView(frame)
+        commandLine.addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
+        terminal.addView(commandLine)
+        setContentView(terminal)
         updateRuntimeStatus()
         updateFolderStatus()
     }
@@ -766,10 +685,11 @@ class MainActivity : Activity() {
 
     private fun printWelcome() {
         output.text = ""
-        appendLine("NEXORA 0.4.0 — Android")
-        appendLine("NEXORA Mobile Runtime: ACTIVE")
+        appendLine("NEXORA 0.4.0 — ANDROID TTY")
+        appendLine("NEXORA Mobile Runtime (NMR): ACTIVE")
         appendLine("Home: ${nexoraRuntime.home.absolutePath}")
         appendLine("NPK package manager: READY")
+        appendLine("Pure TTY interface — no graphical desktop")
         appendLine("Your Terminal. Your Universe.")
         appendLine("")
         if (BuildConfig.QEMU_FEATURE) appendLine("Ubuntu/QEMU virtual machine: OPTIONAL (${if (ubuntuRuntime.isInstalled()) "PREPARED" else "NOT INSTALLED"})")
@@ -798,12 +718,15 @@ class MainActivity : Activity() {
 
         when (command) {
             "help" -> {
-                appendLine("NEXORA native commands: runtime, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
+                appendLine("NEXORA TTY commands: runtime, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
                 appendLine("NPK: pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>")
+                appendLine("TTY tools: npk-import (select a .npk archive), folder-connect (grant shared-folder access)")
                 if (BuildConfig.QEMU_FEATURE) appendLine("Optional VM: qemu-check, qemu-install, qemu-start, qemu-stop, qemu-status; guest <command>")
             }
-            "version" -> appendLine("NEXORA Android 0.4.0 — NMR / NPK")
+            "version" -> appendLine("NEXORA Android 0.4.0 — TTY / NMR / NPK")
             "clear", "cls" -> output.text = ""
+            "npk-import" -> openNpkPicker()
+            "folder-connect" -> openAndroidFolderPicker()
             "install-ubuntu", "qemu-install" -> if (BuildConfig.QEMU_FEATURE) installUbuntuRuntime() else appendLine("Ubuntu VM is not included in this F-Droid build.")
             "ubuntu-status" -> if (BuildConfig.QEMU_FEATURE) appendLine(
                 if (ubuntuRuntime.isInstalled()) "QEMU Ubuntu ARM64 VM: prepared"
