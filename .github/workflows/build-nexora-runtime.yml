@@ -30,7 +30,7 @@ jobs:
       - name: Validate build scripts
         run: |
           bash -n scripts/build-nexora-runtime.sh
-          python3 -m py_compile scripts/validate-nexora-config.py
+          python3 -m py_compile scripts/validate-nexora-config.py scripts/generate-nexora-package-catalog.py
 
       - name: Build NEXORA AArch64 userspace
         env:
@@ -42,6 +42,7 @@ jobs:
           set -euo pipefail
           tar -tf artifacts/nexora-runtime-aarch64/rootfs.tar >/dev/null
           test -s artifacts/nexora-runtime-aarch64/packages.lock
+          python3 -c 'import json; d=json.load(open("artifacts/nexora-runtime-aarch64/source-catalog.json")); n=d["packageCount"]; print(f"Indexed {n} upstream recipes"); assert n >= 100, f"Expected at least 100 upstream recipes, got {n}"'
           test -s artifacts/nexora-runtime-aarch64/SHA256SUMS
           (cd artifacts/nexora-runtime-aarch64 && sha256sum --check SHA256SUMS)
 
