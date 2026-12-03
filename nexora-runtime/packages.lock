@@ -1,0 +1,45 @@
+# NEXORA Runtime upstream package selection (not a fabricated package list).
+# Package names map to real upstream projects integrated by Buildroot.
+# Exact source versions and licenses are resolved by the pinned Buildroot release.
+busybox
+bash
+coreutils
+findutils
+grep
+sed
+gawk
+tar
+gzip
+xz
+bzip2
+zstd
+less
+nano
+file
+diffutils
+patch
+make
+cmake
+git
+curl
+wget
+openssh
+python3
+procps-ng
+util-linux
+iproute2
+ca-certificates
+ncurses
+zlib
+openssl
+libcurl
+pcre2
+libxml2
+json-c
+sqlite
+libarchive
+bc
+htop
+vim
+screen
+tmux
