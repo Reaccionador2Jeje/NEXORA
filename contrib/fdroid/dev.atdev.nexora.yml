@@ -28,7 +28,7 @@ Repo: https://github.com/Reaccionador2Jeje/NEXORA.git
 Builds:
   - versionName: 0.4.0
     versionCode: 4
-    commit: e40e0fd1dd00b0094af83faef94478e6578f042b
+    commit: df7a109dcf0cb92b578a995f4371b8b773c0de7c
     subdir: android
     gradle:
       - fdroid
