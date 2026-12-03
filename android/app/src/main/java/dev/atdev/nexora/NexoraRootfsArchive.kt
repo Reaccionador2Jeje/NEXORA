@@ -111,7 +111,7 @@ object NexoraRootfsArchive {
     }
 
     private fun normalizeEntry(rawName: String): String {
-        var name = rawName.replace('\\\\', '/')
+        var name = rawName.replace('\\', '/')
         while (name.startsWith("./")) name = name.removePrefix("./")
         require(!name.startsWith("/")) { "rootfs contains an absolute archive path" }
         val segments = name.split('/')
