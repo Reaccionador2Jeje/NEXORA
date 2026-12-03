@@ -8,7 +8,7 @@ The project is developed as a modular terminal engine first, so its command syst
 
 ## Android application
 
-The Android frontend is now a **pure TTY console**: black terminal screen, monospace output, a shell prompt, and no toolbar, drawer, desktop, cards, or graphical action controls. It runs **NEXORA Mobile Runtime (NMR)** as its default environment. Android builds are split into a `standard` flavor (hosted account integration and optional QEMU VM) and an `fdroid` flavor (offline account adapter, no INTERNET permission, no bundled QEMU). NMR is an app-native runtime with its own private workspace, built-in command engine, and **NPK** package manager. It does not depend on Termux, PRoot, or QEMU. QEMU/Ubuntu remains an optional virtual-machine feature, separate from the native runtime.
+The Android frontend is now a **pure TTY console**: black terminal screen, monospace output, a shell prompt, and no toolbar, drawer, desktop, cards, or graphical action controls. It runs **NEXORA Mobile Runtime (NMR)** as its default environment. Android builds are split into a `standard` flavor (hosted account integration) and an `fdroid` flavor (offline account adapter, no INTERNET permission). The app currently provides a bootstrap workspace; the independent AArch64/musl Linux userspace is built separately by `scripts/build-nexora-runtime.sh`. Guest distribution images and Ubuntu VM provisioning have been retired.
 
 See [NEXORA Android Runtime](docs/ANDROID_RUNTIME.md) for architecture, commands, NPK v1 archive format, security boundaries, and the roadmap.\n\nThe first [NPK remote repository implementation](npk-repository/README.md) is now in the repository: a versioned JSON index, read-only API, GitHub Release publisher, SHA-256 package records, and CI validation. Remote package installation is not yet enabled in NMR; metadata signing and client-side verification must be completed first.
 
@@ -26,13 +26,13 @@ GitHub Actions validates pushes and pull requests targeting main on Ubuntu and W
 
 ## PC QEMU integration
 
-The desktop QEMU integration has started. A dedicated GitHub Actions workflow installs and validates native qemu-system-x86_64 on Windows and Linux. This is the host-toolchain validation stage only: the Rust QEMU process adapter, Ubuntu guest provisioning, and terminal lifecycle commands are still pending. See [QEMU PC integration](docs/QEMU_PC_INTEGRATION.md).
+The desktop QEMU integration has started. A dedicated GitHub Actions workflow installs and validates native qemu-system-x86_64 on Windows and Linux. This is the host-toolchain validation stage only: the NEXORA userspace integration and terminal lifecycle commands are still pending. See [QEMU PC integration](docs/QEMU_PC_INTEGRATION.md).
 
 The desktop CLI includes qemu-check, qemu-version, qemu-install, and qemu-start. First-boot cloud-init setup and managed VM lifecycle remain in progress; see [QEMU PC integration](docs/QEMU_PC_INTEGRATION.md).
 
 ## Optional Android virtual machine
 
-QEMU System Emulation can optionally boot an Ubuntu 24.04 ARM64 virtual machine. This is an additional feature and is not the NEXORA Android runtime. NMR remains the default terminal environment and works without installing or starting the VM.
+NEXORA Runtime is being built as an independent AArch64/musl userspace from upstream sources. It does not import or boot an Ubuntu guest image. Android ELF execution will only be enabled after the native execution backend passes device tests.
 
 ## Project status
 
@@ -56,7 +56,7 @@ History and completion are currently command-based. Interactive Tab-key editing,
 - Rust stable toolchain (1.75 or newer recommended).
 - Windows, Linux, or macOS for developing the CLI.
 - Android builds use a dedicated application frontend and Android-targeted builds.
-- Desktop QEMU currently requires a native host installation.
+- Desktop QEMU host-tool validation is separate from the Android NEXORA Runtime.
 
 ## Build and run
 
