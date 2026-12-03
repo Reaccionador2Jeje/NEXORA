@@ -27,6 +27,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -596,6 +597,15 @@ class MainActivity : Activity() {
         startActivityForResult(intent, 7402)
     }
 
+    private fun openNpkPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, 7403)
+    }
+
     @Deprecated("Use the Activity Result API in a future UI refactor")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -611,6 +621,37 @@ class MainActivity : Activity() {
             appendLine("Android folder selected. Ubuntu will access it at /mnt/android.")
             appendLine("Changes are synchronized after each command.")
             updateFolderStatus()
+        } else if (requestCode == 7403 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            val displayName = (uri.lastPathSegment ?: "package.npk").substringAfterLast(':')
+            val safeName = displayName.replace(Regex("[^A-Za-z0-9._+-]"), "_")
+            if (!safeName.endsWith(".npk", ignoreCase = true)) {
+                appendLine("NPK import cancelled: choose a .npk package archive.")
+                return
+            }
+            try {
+                val inbox = File(nexoraRuntime.home, "packages-inbox").apply { mkdirs() }
+                val destination = File(inbox, safeName)
+                val inputStream = contentResolver.openInputStream(uri) ?: error("could not open selected file")
+                inputStream.use { input ->
+                    FileOutputStream(destination).use { outputStream ->
+                        val buffer = ByteArray(8192)
+                        var total = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 64L * 1024L * 1024L) { "NPK archive exceeds the 64 MiB import limit" }
+                            outputStream.write(buffer, 0, count)
+                        }
+                    }
+                }
+                appendLine("Imported package archive: $safeName")
+                val result = nexoraRuntime.execute("pkg install packages-inbox/$safeName")
+                result.lines.forEach(::appendLine)
+            } catch (error: Exception) {
+                appendLine("NPK import failed: ${error.message ?: "unknown error"}")
+            }
         }
     }
 
