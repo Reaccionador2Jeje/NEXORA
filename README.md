@@ -29,7 +29,7 @@ The Android app now selects QEMU System Emulation as its Linux runtime. Android 
 Current foundation:
 - Rust workspace with a reusable command-engine library.
 - Interactive CLI named `nex`.
-- Built-in commands: `help`, `version`, `clear`, `echo`, `pwd`, `ls`, `cd`, `history`, `complete`, `sysinfo`, `whoami`, `hostname`, `env`, `which`, `mkdir`, `touch`, and `cat`.
+- Built-in commands: `help`, `version`, `clear`, `echo`, `pwd`, `ls`, `cd`, `history`, `complete`, `sysinfo`, `whoami`, `hostname`, `env`, `which`, `mkdir`, `touch`, `cat`, `cp`, `mv`, `stat`, and `tree`.
 - Persistent command history (up to 500 entries).
 - History recall using `!N`.
 - Command suggestions from built-ins and executables found in `PATH`.
