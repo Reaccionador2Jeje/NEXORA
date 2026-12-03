@@ -1,0 +1,19 @@
+NEXORA es un entorno de terminal para Android, creado para ofrecer un espacio de trabajo propio y ampliable.
+
+CARACTERÍSTICAS
+• NEXORA Mobile Runtime (NMR), integrado directamente en la aplicación.
+• Espacio de trabajo privado para los archivos del entorno.
+• Comandos integrados para navegar y administrar archivos.
+• Gestor de paquetes NPK para instalar y administrar paquetes de datos.
+• Máquina virtual Ubuntu opcional mediante QEMU, separada del runtime principal.
+
+COMANDOS Y PAQUETES
+NMR incluye comandos como help, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname y env. El gestor NPK permite listar, instalar, consultar y quitar paquetes locales.
+
+PRIVACIDAD Y SEGURIDAD
+NMR no necesita root, Termux ni PRoot. El runtime mantiene su espacio de trabajo dentro del almacenamiento privado de la aplicación. Los paquetes NPK v1 contienen datos y recursos; no ejecutan binarios Linux ELF ni scripts arbitrarios.
+
+ESTADO
+NEXORA está en desarrollo temprano. Algunas funciones opcionales, como la máquina virtual Ubuntu y la integración de cuenta, pueden variar según la compilación. Consulta el repositorio para conocer las limitaciones y cambios de cada versión.
+
+Código fuente: https://github.com/Reaccionador2Jeje/NEXORA
