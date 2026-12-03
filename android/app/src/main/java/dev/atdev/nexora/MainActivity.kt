@@ -458,6 +458,14 @@ class MainActivity : Activity() {
         storageActionParams.topMargin = dp(10)
         panel.addView(storage, storageActionParams)
 
+        val importPackage = makeActionButton("📦  IMPORT NPK PACKAGE", 0xFFD9F99D.toInt(), 0xFF203627.toInt(), false) {
+            decor.removeView(overlay)
+            openNpkPicker()
+        }
+        val importParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(43))
+        importParams.topMargin = dp(8)
+        panel.addView(importPackage, importParams)
+
         val help = makeActionButton("⌨  COMMAND HELP", 0xFFBDEBFF.toInt(), 0xFF18334A.toInt(), false) {
             appendLine("Commands: help, runtime, pkg list/install/info/remove, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
             decor.removeView(overlay)
