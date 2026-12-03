@@ -28,11 +28,20 @@ pub enum Command {
     MakeDirectory(PathBuf),
     Touch(PathBuf),
     Cat(PathBuf),
-    CopyFile { source: PathBuf, destination: PathBuf },
-    MoveFile { source: PathBuf, destination: PathBuf },
+    CopyFile {
+        source: PathBuf,
+        destination: PathBuf,
+    },
+    MoveFile {
+        source: PathBuf,
+        destination: PathBuf,
+    },
     Stat(PathBuf),
     Tree(Option<PathBuf>),
-    External { program: String, args: Vec<String> },
+    External {
+        program: String,
+        args: Vec<String>,
+    },
 }
 
 /// Parse one prompt line into a command.
@@ -119,13 +128,19 @@ pub fn parse_command(input: &str) -> Result<Option<Command>, String> {
             if rest.len() != 2 {
                 return Err("usage: cp <source> <destination>".to_string());
             }
-            Command::CopyFile { source: PathBuf::from(&rest[0]), destination: PathBuf::from(&rest[1]) }
+            Command::CopyFile {
+                source: PathBuf::from(&rest[0]),
+                destination: PathBuf::from(&rest[1]),
+            }
         }
         "mv" | "move" => {
             if rest.len() != 2 {
                 return Err("usage: mv <source> <destination>".to_string());
             }
-            Command::MoveFile { source: PathBuf::from(&rest[0]), destination: PathBuf::from(&rest[1]) }
+            Command::MoveFile {
+                source: PathBuf::from(&rest[0]),
+                destination: PathBuf::from(&rest[1]),
+            }
         }
         "stat" => {
             if rest.len() != 1 {
@@ -340,15 +355,29 @@ mod tests {
 
     #[test]
     fn parses_filesystem_expansion_commands() {
-        assert_eq!(parse_command("cp source.txt backup.txt").unwrap(), Some(Command::CopyFile {
-            source: PathBuf::from("source.txt"), destination: PathBuf::from("backup.txt")
-        }));
-        assert_eq!(parse_command("mv old.txt new.txt").unwrap(), Some(Command::MoveFile {
-            source: PathBuf::from("old.txt"), destination: PathBuf::from("new.txt")
-        }));
-        assert_eq!(parse_command("stat notes.txt").unwrap(), Some(Command::Stat(PathBuf::from("notes.txt"))));
+        assert_eq!(
+            parse_command("cp source.txt backup.txt").unwrap(),
+            Some(Command::CopyFile {
+                source: PathBuf::from("source.txt"),
+                destination: PathBuf::from("backup.txt")
+            })
+        );
+        assert_eq!(
+            parse_command("mv old.txt new.txt").unwrap(),
+            Some(Command::MoveFile {
+                source: PathBuf::from("old.txt"),
+                destination: PathBuf::from("new.txt")
+            })
+        );
+        assert_eq!(
+            parse_command("stat notes.txt").unwrap(),
+            Some(Command::Stat(PathBuf::from("notes.txt")))
+        );
         assert_eq!(parse_command("tree").unwrap(), Some(Command::Tree(None)));
-        assert_eq!(parse_command("tree projects").unwrap(), Some(Command::Tree(Some(PathBuf::from("projects")))));
+        assert_eq!(
+            parse_command("tree projects").unwrap(),
+            Some(Command::Tree(Some(PathBuf::from("projects"))))
+        );
     }
 
     #[test]
