@@ -56,7 +56,7 @@ Manifest example:
 }
 ```
 
-Install from the NEXORA home directory with:
+Use the **IMPORT NPK PACKAGE** action in the Android side menu to select a local `.npk` file. The app copies it into the private `packages-inbox` directory and installs it. Alternatively, place the archive in the NEXORA home directory and run:
 
 ```text
 pkg install hello.npk
@@ -65,7 +65,7 @@ pkg info hello
 pkg remove hello
 ```
 
-Package names and versions are validated. Archive entries with absolute paths or parent-directory traversal are rejected. Payload files are staged before being moved into the package prefix.
+Package names and versions are validated. Archive entries with absolute paths or parent-directory traversal are rejected. Payload files are staged before being moved into the package prefix. The Android import flow and extractor cap the archive size at 64 MiB; extraction also limits the number of entries and total expanded payload size.
 
 ## Execution model and limitations
 
