@@ -1,0 +1,226 @@
+package dev.atdev.nexora
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Locale
+import java.util.zip.ZipInputStream
+
+/** Native app-sandboxed runtime. It does not invoke Termux, PRoot, QEMU, or a host shell. */
+class NexoraMobileRuntime(context: Context) {
+    val root = File(context.filesDir, "nexora-runtime").apply { mkdirs() }
+    val home = File(root, "home").apply { mkdirs() }
+    val prefix = File(root, "prefix").apply { mkdirs() }
+    private val packages = File(prefix, "packages").apply { mkdirs() }
+    private val cache = File(root, "cache").apply { mkdirs() }
+    private var cwd = home
+
+    data class Result(val lines: List<String>, val exitCode: Int = 0)
+
+    fun execute(line: String): Result {
+        val args = tokenize(line)
+        if (args.isEmpty()) return Result(emptyList())
+        val command = args[0].lowercase(Locale.ROOT)
+        val rest = args.drop(1)
+        return try {
+            when (command) {
+                "help" -> Result(listOf(
+                    "NEXORA Mobile Runtime (NMR)",
+                    "help, runtime, pwd, ls [path], cd [path], mkdir <path>, touch <file>, cat <file>, echo <text>, whoami, uname, env",
+                    "pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>"
+                ))
+                "runtime" -> Result(listOf(
+                    "NEXORA Mobile Runtime: active",
+                    "Android: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+                    "Architecture: ${System.getProperty("os.arch") ?: "unknown"}",
+                    "Home: ${home.absolutePath}",
+                    "Prefix: ${prefix.absolutePath}",
+                    "Native NEXORA built-ins; no Termux, PRoot, or QEMU dependency"
+                ))
+                "pwd" -> Result(listOf(cwd.absolutePath))
+                "ls", "dir" -> {
+                    require(rest.size <= 1) { "usage: ls [path]" }
+                    val target = resolve(rest.firstOrNull() ?: ".")
+                    require(target.isDirectory) { "not a directory: ${target.path}" }
+                    val entries = target.listFiles()?.sortedBy { it.name.lowercase(Locale.ROOT) }.orEmpty()
+                    Result(if (entries.isEmpty()) listOf("(empty)") else entries.map { it.name + if (it.isDirectory) "/" else "" })
+                }
+                "cd" -> {
+                    require(rest.size <= 1) { "usage: cd [path]" }
+                    val target = resolve(rest.firstOrNull() ?: "~")
+                    require(target.isDirectory) { "directory not found: ${target.path}" }
+                    cwd = target
+                    Result(emptyList())
+                }
+                "mkdir" -> {
+                    require(rest.size == 1) { "usage: mkdir <path>" }
+                    val target = resolve(rest[0])
+                    require(target.mkdirs() || target.isDirectory) { "cannot create directory: ${target.path}" }
+                    Result(emptyList())
+                }
+                "touch" -> {
+                    require(rest.size == 1) { "usage: touch <file>" }
+                    val target = resolve(rest[0])
+                    target.parentFile?.mkdirs()
+                    if (!target.exists()) target.createNewFile()
+                    Result(emptyList())
+                }
+                "cat" -> {
+                    require(rest.size == 1) { "usage: cat <file>" }
+                    val target = resolve(rest[0])
+                    require(target.isFile) { "file not found: ${target.path}" }
+                    Result(target.readLines(Charsets.UTF_8))
+                }
+                "echo" -> Result(listOf(rest.joinToString(" ")))
+                "whoami" -> Result(listOf("nexora"))
+                "uname" -> Result(listOf("NEXORA-Android"))
+                "env" -> Result(listOf(
+                    "NEXORA_HOME=${home.absolutePath}",
+                    "NEXORA_PREFIX=${prefix.absolutePath}",
+                    "NEXORA_RUNTIME=android"
+                ))
+                "pkg", "npk" -> packageCommand(rest)
+                else -> Result(listOf("nex: command not found: $command (run 'help')"), 127)
+            }
+        } catch (error: Exception) {
+            Result(listOf("nex: ${error.message ?: "operation failed"}"), 1)
+        }
+    }
+
+    private fun packageCommand(args: List<String>): Result {
+        require(args.isNotEmpty()) { "usage: pkg <list|install|info|remove>" }
+        return when (args[0].lowercase(Locale.ROOT)) {
+            "list" -> {
+                require(args.size == 1) { "usage: pkg list" }
+                val installed = packages.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }.orEmpty()
+                val rows = installed.flatMap { dir ->
+                    dir.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }?.map { versionDir ->
+                        val meta = metadata(versionDir)
+                        "${meta.optString("name", dir.name)} ${meta.optString("version", versionDir.name)}"
+                    }.orEmpty()
+                }
+                Result(if (rows.isEmpty()) listOf("No NPK packages installed.") else rows)
+            }
+            "install" -> {
+                require(args.size == 2) { "usage: pkg install <file.npk>" }
+                val archive = resolve(args[1])
+                require(archive.isFile && archive.extension.equals("npk", true)) { "expected an existing .npk file inside the NEXORA workspace" }
+                install(archive)
+            }
+            "info" -> {
+                require(args.size == 2) { "usage: pkg info <name>" }
+                val dir = File(packages, safeName(args[1]))
+                val version = dir.listFiles()?.filter { it.isDirectory }?.maxByOrNull { it.name }
+                    ?: error("package is not installed: ${args[1]}")
+                val meta = metadata(version)
+                Result(listOf(
+                    "Name: ${meta.optString("name")}",
+                    "Version: ${meta.optString("version")}",
+                    "Description: ${meta.optString("description", "No description")}",
+                    "Location: ${version.absolutePath}"
+                ))
+            }
+            "remove", "uninstall" -> {
+                require(args.size == 2) { "usage: pkg remove <name>" }
+                val target = File(packages, safeName(args[1])).canonicalFile
+                require(target.parentFile == packages.canonicalFile) { "invalid package name" }
+                require(target.exists()) { "package is not installed: ${args[1]}" }
+                target.deleteRecursively()
+                Result(listOf("Removed ${args[1]}."))
+            }
+            else -> Result(listOf("usage: pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>"), 2)
+        }
+    }
+
+    private fun install(archive: File): Result {
+        val staging = File(cache, "npk-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            var manifest: JSONObject? = null
+            ZipInputStream(archive.inputStream().buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    val name = entry.name.replace('\\', '/')
+                    require(!name.startsWith("/") && name.split('/').none { it == ".." }) { "unsafe path in package archive" }
+                    when {
+                        name == "nexora-package.json" -> manifest = JSONObject(zip.readBytes().toString(Charsets.UTF_8))
+                        name.startsWith("payload/") && !entry.isDirectory -> {
+                            val relative = name.removePrefix("payload/")
+                            require(relative.isNotBlank()) { "empty payload path" }
+                            val output = File(staging, relative).canonicalFile
+                            require(output.path.startsWith(staging.canonicalPath + File.separator)) { "payload path escapes staging" }
+                            output.parentFile?.mkdirs()
+                            FileOutputStream(output).use { zip.copyTo(it) }
+                        }
+                    }
+                    zip.closeEntry()
+                }
+            }
+            val meta = manifest ?: error("missing nexora-package.json")
+            val name = safeName(meta.getString("name"))
+            val version = meta.getString("version")
+            require(Regex("^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$").matches(version)) { "invalid package version" }
+            val payload = File(staging, "payload")
+            require(payload.isDirectory) { "package archive has no payload/ directory" }
+            val parent = File(packages, name).apply { mkdirs() }
+            val destination = File(parent, version).canonicalFile
+            require(destination.parentFile == parent.canonicalFile) { "invalid install destination" }
+            if (destination.exists()) destination.deleteRecursively()
+            require(payload.renameTo(destination)) { "could not install package payload" }
+            File(destination, "nexora-package.json").writeText(meta.toString(2), Charsets.UTF_8)
+            return Result(listOf("Installed ${meta.getString("name")} $version.", "Location: ${destination.absolutePath}"))
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
+
+    private fun metadata(directory: File): JSONObject {
+        val file = File(directory, "nexora-package.json")
+        return if (file.isFile) JSONObject(file.readText(Charsets.UTF_8)) else JSONObject()
+    }
+
+    private fun safeName(value: String): String {
+        require(Regex("^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$").matches(value)) { "invalid package name" }
+        return value
+    }
+
+    private fun resolve(path: String): File {
+        val target = when {
+            path == "~" -> home
+            path.startsWith("~/") -> File(home, path.removePrefix("~/"))
+            else -> File(cwd, path)
+        }.canonicalFile
+        val rootPath = root.canonicalPath
+        require(target.path == rootPath || target.path.startsWith(rootPath + File.separator)) {
+            "path is outside the NEXORA runtime workspace"
+        }
+        return target
+    }
+
+    private fun tokenize(line: String): List<String> {
+        val result = mutableListOf<String>()
+        val current = StringBuilder()
+        var quote: Char? = null
+        var escaped = false
+        var started = false
+        for (ch in line) {
+            when {
+                escaped -> { current.append(ch); escaped = false; started = true }
+                ch == '\\' -> { escaped = true; started = true }
+                quote != null && ch == quote -> quote = null
+                quote != null -> current.append(ch)
+                ch == '\'' || ch == '"' -> { quote = ch; started = true }
+                ch.isWhitespace() -> if (started) {
+                    result += current.toString()
+                    current.clear()
+                    started = false
+                }
+                else -> { current.append(ch); started = true }
+            }
+        }
+        require(quote == null) { "unclosed quote" }
+        if (escaped) current.append('\\')
+        if (started) result += current.toString()
+        return result
+    }
+}
