@@ -31,10 +31,12 @@ android {
         create("standard") {
             dimension = "distribution"
             buildConfigField("boolean", "ACCOUNT_FEATURE", "true")
+            buildConfigField("boolean", "QEMU_FEATURE", "true")
         }
         create("fdroid") {
             dimension = "distribution"
             buildConfigField("boolean", "ACCOUNT_FEATURE", "false")
+            buildConfigField("boolean", "QEMU_FEATURE", "false")
         }
     }
     buildFeatures {
