@@ -1,0 +1,6 @@
+Primera preparación de publicación de NEXORA Android 0.4.0.
+- NMR como entorno de terminal predeterminado.
+- Espacio de trabajo privado y comandos integrados.
+- Gestor local de paquetes NPK v1.
+- Importación de archivos NPK desde el selector de Android.
+- QEMU/Ubuntu permanece como función opcional e independiente.
