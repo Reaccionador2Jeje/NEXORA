@@ -105,7 +105,7 @@ jobs:
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release
-          cp "$APK" release/nexora-android-universal.apk
+          cp "$APK" release/nexora-android-nmr.apk
       - name: Upload Android artifact
         uses: actions/upload-artifact@v4
         with:
