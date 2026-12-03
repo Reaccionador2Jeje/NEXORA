@@ -73,7 +73,7 @@ jobs:
           retention-days: 14
 
   android-build:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     name: Build Android app
     runs-on: ubuntu-latest
     steps:
