@@ -35,7 +35,7 @@ import java.util.Locale
 
 /**
  * NEXORA Android terminal frontend.
- * The Android terminal runs Ubuntu 24.04 ARM64 as a persistent QEMU virtual machine.
+ * The Android terminal is the TTY frontend for the independent NEXORA Linux userspace.
  */
 class MainActivity : Activity() {
     private lateinit var output: TextView
@@ -49,9 +49,9 @@ class MainActivity : Activity() {
     private var historyIndex = 0
     private var username = "user"
     private var hostname = "nexora"
-    private lateinit var ubuntuRuntime: LinuxRuntimeEngine
+    private lateinit var linuxRuntime: LinuxRuntimeEngine
     private lateinit var nexoraRuntime: NexoraMobileRuntime
-    private var ubuntuUid = 10000
+    private var runtimeUid = 10000
     private var terminalReceiverRegistered = false
     private var qemuVmActive = false
 
@@ -71,8 +71,8 @@ class MainActivity : Activity() {
                     val success = intent.getBooleanExtra(TerminalExecutionService.EXTRA_QEMU_INSTALL_SUCCESS, false)
                     val message = intent.getStringExtra(TerminalExecutionService.EXTRA_QEMU_INSTALL_MESSAGE).orEmpty()
                     input.isEnabled = true
-                    appendLine(if (success) message else "QEMU Ubuntu preparation failed: $message")
-                    if (success) appendLine("Run qemu-start to boot the Ubuntu virtual machine.")
+                    appendLine(if (success) message else "NEXORA Runtime preparation failed: $message")
+                    if (success) appendLine("The independent NEXORA userspace is built separately.")
                     updateRuntimeStatus()
                     promptLabel.text = prompt
                     input.requestFocus()
@@ -105,9 +105,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ubuntuRuntime = LinuxRuntimeFactory.create(this)
+        linuxRuntime = LinuxRuntimeFactory.create(this)
         nexoraRuntime = NexoraMobileRuntime(this)
-        ubuntuUid = preferences.getInt("ubuntu_uid", 10000)
+        runtimeUid = preferences.getInt("ubuntu_uid", 10000)
         username = preferences.getString("ubuntu_username", "user") ?: "user"
         hostname = preferences.getString("ubuntu_hostname", "nexora") ?: "nexora"
         workingDirectory = preferences.getString("working_directory", nexoraRuntime.home.absolutePath)
@@ -415,7 +415,7 @@ class MainActivity : Activity() {
             panel.addView(install, installParams)
     
             val status = makeActionButton("◉  CHECK UBUNTU STATUS", 0xFFD5E7FF.toInt(), 0xFF263B5A.toInt(), false) {
-                appendLine(if (ubuntuRuntime.isInstalled()) "Ubuntu 24.04: installed and ready." else "Ubuntu 24.04: not installed.")
+                appendLine(if (linuxRuntime.isInstalled()) "Ubuntu 24.04: installed and ready." else "Ubuntu 24.04: not installed.")
                 updateRuntimeStatus()
                 decor.removeView(overlay)
             }
@@ -625,7 +625,7 @@ class MainActivity : Activity() {
                 .putString("android_tree_uri", uri.toString())
                 .remove("android_tree_imported_uri")
                 .apply()
-            appendLine("Android folder selected. Ubuntu will access it at /mnt/android.")
+            appendLine("Android folder selected. NEXORA Runtime will expose it through the Android folder bridge.")
             appendLine("Changes are synchronized after each command.")
             updateFolderStatus()
         } else if (requestCode == 7403 && resultCode == RESULT_OK) {
@@ -717,8 +717,8 @@ class MainActivity : Activity() {
         panel.addView(hostField)
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Configure Ubuntu VM")
-            .setMessage("Choose the Linux username and hostname for your QEMU-powered Ubuntu environment.")
+            .setTitle("Configure NEXORA Runtime")
+            .setMessage("Choose the Linux username and hostname for the NEXORA userspace.")
             .setView(panel)
             .setCancelable(false)
             .setPositiveButton("Create profile", null)
@@ -760,7 +760,7 @@ class MainActivity : Activity() {
         appendLine("Pure TTY interface — no graphical desktop")
         appendLine("Your Terminal. Your Universe.")
         appendLine("")
-        if (BuildConfig.QEMU_FEATURE) appendLine("Ubuntu/QEMU virtual machine: OPTIONAL (${if (ubuntuRuntime.isInstalled()) "PREPARED" else "NOT INSTALLED"})")
+        if (BuildConfig.QEMU_FEATURE) appendLine("Legacy guest VM (retired) (${if (linuxRuntime.isInstalled()) "PREPARED" else "NOT INSTALLED"})")
         appendLine("Type 'runtime' for runtime details or 'help' for commands.")
         promptLabel.text = prompt
         updateRuntimeStatus()
@@ -789,20 +789,20 @@ class MainActivity : Activity() {
                 appendLine("NEXORA TTY commands: runtime, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
                 appendLine("NPK: pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>")
                 appendLine("TTY tools: npk-import (select a .npk archive), folder-connect (grant shared-folder access)")
-                if (BuildConfig.QEMU_FEATURE) appendLine("Optional VM: qemu-check, qemu-install, qemu-start, qemu-stop, qemu-status; guest <command>")
+                if (BuildConfig.QEMU_FEATURE) appendLine("Guest VM commands are retired; NEXORA Runtime is built independently.")
             }
             "version" -> appendLine("NEXORA Android 0.4.0 — TTY / NMR / NPK")
             "clear", "cls" -> output.text = ""
             "npk-import" -> openNpkPicker()
             "folder-connect" -> openAndroidFolderPicker()
-            "install-ubuntu", "qemu-install" -> if (BuildConfig.QEMU_FEATURE) installUbuntuRuntime() else appendLine("Ubuntu VM is not included in this F-Droid build.")
+            "install-ubuntu", "qemu-install" -> if (BuildConfig.QEMU_FEATURE) installUbuntuRuntime() else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
             "ubuntu-status" -> if (BuildConfig.QEMU_FEATURE) appendLine(
-                if (ubuntuRuntime.isInstalled()) "QEMU Ubuntu ARM64 VM: prepared"
+                if (linuxRuntime.isInstalled()) "QEMU Ubuntu ARM64 VM: prepared"
                 else "QEMU Ubuntu ARM64 VM: not installed"
-            ) else appendLine("Ubuntu VM is not included in this F-Droid build.")
-            "qemu-check" -> if (BuildConfig.QEMU_FEATURE) checkQemuRuntime() else appendLine("QEMU is not included in this F-Droid build.")
-            "qemu-start" -> if (BuildConfig.QEMU_FEATURE) startQemuVm() else appendLine("QEMU is not included in this F-Droid build.")
-            "qemu-stop" -> if (BuildConfig.QEMU_FEATURE) stopQemuVm() else appendLine("QEMU is not included in this F-Droid build.")
+            ) else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
+            "qemu-check" -> if (BuildConfig.QEMU_FEATURE) checkQemuRuntime() else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
+            "qemu-start" -> if (BuildConfig.QEMU_FEATURE) startQemuVm() else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
+            "qemu-stop" -> if (BuildConfig.QEMU_FEATURE) stopQemuVm() else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
             "qemu-status" -> if (BuildConfig.QEMU_FEATURE) {
                 val diskReady = File(filesDir, "qemu/vm/ubuntu-24.04-arm64.qcow2").isFile
                 val seedReady = File(filesDir, "qemu/vm/cidata.img").isFile
@@ -818,8 +818,8 @@ class MainActivity : Activity() {
                 else appendLine("NEXORA native runtime remains available.")
             "guest" -> if (BuildConfig.QEMU_FEATURE) {
                 if (qemuVmActive) sendQemuInput(argument)
-                else appendLine("Optional Ubuntu VM is not running. Start it with qemu-start.")
-            } else appendLine("Ubuntu VM is not included in this F-Droid build.")
+                else appendLine("Optional Guest VM support is retired. NEXORA Runtime runs without a guest distribution.")
+            } else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
             else -> {
                 val result = nexoraRuntime.execute(line)
                 result.lines.forEach(::appendLine)
@@ -907,7 +907,7 @@ class MainActivity : Activity() {
     }
 
     private fun installUbuntuRuntime() {
-        if (ubuntuRuntime.isInstalled()) {
+        if (linuxRuntime.isInstalled()) {
             appendLine("QEMU Ubuntu VM is already prepared. Run qemu-start.")
             return
         }
