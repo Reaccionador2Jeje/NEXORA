@@ -1,0 +1,1 @@
+Android terminal with its own runtime and NPK package manager
