@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Reaccionador2Jeje/NEXORA/main/npk-repository/schemas/index.schema.json",
+  "title": "NEXORA NPK Repository Index v1",
+  "type": "object",
+  "required": ["schemaVersion", "repository", "generatedAt", "security", "packages"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "repository": {
+      "type": "object",
+      "required": ["id", "name", "description", "maintainer", "homepage", "indexUrl"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,63}$" },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "maintainer": { "type": "string", "minLength": 1 },
+        "homepage": { "type": "string", "format": "uri" },
+        "indexUrl": { "type": "string", "format": "uri" }
+      },
+      "additionalProperties": false
+    },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "security": {
+      "type": "object",
+      "required": ["packageChecksum", "metadataSignature", "signaturesRequired"],
+      "properties": {
+        "packageChecksum": { "const": "SHA-256" },
+        "metadataSignature": { "enum": ["not-configured", "Ed25519"] },
+        "signaturesRequired": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "version", "description", "packageType", "architecture", "dependencies", "artifact"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9+.-]{1,63}$" },
+          "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$" },
+          "description": { "type": "string", "minLength": 1 },
+          "packageType": { "const": "data" },
+          "architecture": { "enum": ["any", "arm64", "x86_64"] },
+          "dependencies": { "type": "array", "items": { "type": "object", "required": ["name", "version"], "properties": { "name": { "type": "string" }, "version": { "type": "string" } }, "additionalProperties": false } },
+          "artifact": {
+            "type": "object",
+            "required": ["url", "filename", "size", "sha256"],
+            "properties": {
+              "url": { "type": "string", "format": "uri" },
+              "filename": { "type": "string", "pattern": "^[A-Za-z0-9._+-]+\\.npk$" },
+              "size": { "type": "integer", "minimum": 1, "maximum": 67108864 },
+              "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
