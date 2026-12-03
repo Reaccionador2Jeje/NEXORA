@@ -16,6 +16,12 @@ The release workflow intentionally stops if the Android signing secrets are miss
 
 Create a long-lived Android upload keystore locally and keep a secure backup. Never commit the keystore, passwords, or private signing material to Git.
 
+Generate it on your Lubuntu PC with Java's keytool:
+
+    keytool -genkeypair -v -keystore nexora-release.jks -alias nexora-release -keyalg RSA -keysize 4096 -validity 10000
+
+Keep the keystore file and its passwords in a safe, separate backup. Losing this key means you cannot publish an in-place update signed with the same identity. Do not send the keystore or passwords in this chat.
+
 Configure these repository Actions secrets:
 
 - NEXORA_RELEASE_KEYSTORE_BASE64: Base64-encoded keystore file.
@@ -29,7 +35,7 @@ On Linux, encode the keystore file with:
 
 Copy the output directly into the GitHub Actions secret. Do not paste it into issues, pull requests, chat messages, or source files.
 
-The release workflow decodes the keystore only into the temporary GitHub Actions runner. It builds the `standard` flavor and requires a successful QEMU Android bundle build from the exact tagged source commit.
+The release workflow decodes the keystore only into the temporary GitHub Actions runner. It builds the `standard` flavor and requires a successful QEMU Android bundle build from the exact tagged source commit. Add the four secrets in the repository's Settings → Secrets and variables → Actions page; the Base64 value is produced with `base64 -w 0 nexora-release.jks`.
 
 ## F-Droid
 
