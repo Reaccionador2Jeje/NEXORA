@@ -15,6 +15,12 @@ on:
       - "android/app/src/main/AndroidManifest.xml"
       - "android/app/src/main/java/**"
       - "android/app/src/main/assets/**"
+      - ".github/workflows/release.yml"
+      - "README.md"
+      - "docs/FDROID.md"
+      - "docs/RELEASING.md"
+      - "contrib/fdroid/**"
+      - "fastlane/metadata/android/**"
 
 permissions:
   contents: read
