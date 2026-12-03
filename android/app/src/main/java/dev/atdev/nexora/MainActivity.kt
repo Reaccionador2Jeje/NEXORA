@@ -122,7 +122,7 @@ class MainActivity : Activity() {
                     .onFailure { appendLine("NEXORA account session expired. Sign in again.") }
             }
         }
-        if (Build.VERSION.SDK_INT >= 33 &&
+        if (BuildConfig.QEMU_FEATURE && Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7401)
         }
@@ -805,10 +805,10 @@ class MainActivity : Activity() {
             "version" -> appendLine("NEXORA Android 0.4.0 — NMR / NPK")
             "clear", "cls" -> output.text = ""
             "install-ubuntu", "qemu-install" -> if (BuildConfig.QEMU_FEATURE) installUbuntuRuntime() else appendLine("Ubuntu VM is not included in this F-Droid build.")
-            "ubuntu-status" -> appendLine(
+            "ubuntu-status" -> if (BuildConfig.QEMU_FEATURE) appendLine(
                 if (ubuntuRuntime.isInstalled()) "QEMU Ubuntu ARM64 VM: prepared"
                 else "QEMU Ubuntu ARM64 VM: not installed"
-            )
+            ) else appendLine("Ubuntu VM is not included in this F-Droid build.")
             "qemu-check" -> if (BuildConfig.QEMU_FEATURE) checkQemuRuntime() else appendLine("QEMU is not included in this F-Droid build.")
             "qemu-start" -> if (BuildConfig.QEMU_FEATURE) startQemuVm() else appendLine("QEMU is not included in this F-Droid build.")
             "qemu-stop" -> if (BuildConfig.QEMU_FEATURE) stopQemuVm() else appendLine("QEMU is not included in this F-Droid build.")
@@ -823,12 +823,12 @@ class MainActivity : Activity() {
                 appendLine("Ubuntu ARM64 disk: ${if (diskReady) "prepared" else "not installed"}")
                 appendLine("NoCloud first-boot seed: ${if (seedReady) "prepared" else "missing"}")
             }
-            "exit", "logout" -> if (qemuVmActive) stopQemuVm()
-                else appendLine("QEMU Ubuntu VM is stopped.")
+            "exit", "logout" -> if (BuildConfig.QEMU_FEATURE && qemuVmActive) stopQemuVm()
+                else appendLine("NEXORA native runtime remains available.")
             "guest" -> if (BuildConfig.QEMU_FEATURE) {
                 if (qemuVmActive) sendQemuInput(argument)
                 else appendLine("Optional Ubuntu VM is not running. Start it with qemu-start.")
-            }
+            } else appendLine("Ubuntu VM is not included in this F-Droid build.")
             else -> {
                 val result = nexoraRuntime.execute(line)
                 result.lines.forEach(::appendLine)
