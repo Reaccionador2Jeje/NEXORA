@@ -4,13 +4,16 @@ Official remote package repository for NEXORA Runtime (NMR) and NPK.
 
 **Repository status: bootstrap / development.** The index is intentionally empty until packages are reviewed and published. This repository does not claim that remote installation is enabled in NMR yet.
 
-## Architecture
+## Durable hosting architecture
 
-- `v1/index.json`: versioned package catalogue, served as static JSON.
-- `backend/`: read-only HTTP API for health, catalogue and package metadata.
-- `publisher/`: validates existing NPK v1 archives and publishes assets to GitHub Releases.
-- `schemas/`: machine-readable repository index schema.
-- `tests/`: offline validation tests.
+- **Cloudflare Workers** hosts the read-only API. It does not keep package files on a local server disk and does not sleep like a free container service.
+- **GitHub Releases** stores immutable, versioned `.npk` package assets.
+- **GitHub main branch** stores the versioned JSON catalogue at `v1/index.json`.
+- The Worker fetches the catalogue from GitHub and exposes the stable API routes below.
+
+Package data is deliberately separate from the API runtime. Redeploying or replacing the Worker cannot erase a published release asset or the catalogue in Git.
+
+## Package format
 
 Package payloads remain `.npk` ZIP archives using the existing NPK v1 layout:
 
@@ -27,18 +30,16 @@ The current NMR package format installs data/resources only. This repository doe
 
 ## Public endpoints
 
-Static index (works without deploying the API):
+Production API (Cloudflare Workers):
+
+- `https://nexora-npk-api.cristopheriguaran-7.workers.dev/health`
+- `https://nexora-npk-api.cristopheriguaran-7.workers.dev/api/v1/index`
+- `https://nexora-npk-api.cristopheriguaran-7.workers.dev/api/v1/packages/{name}`
+- `https://nexora-npk-api.cristopheriguaran-7.workers.dev/api/v1/packages/{name}/{version}`
+
+Static catalogue fallback:
 
 `https://raw.githubusercontent.com/Reaccionador2Jeje/NEXORA/main/npk-repository/v1/index.json`
-
-Read-only API (after deploying `backend/`):
-
-- `GET /health`
-- `GET /api/v1/index`
-- `GET /api/v1/packages/{name}`
-- `GET /api/v1/packages/{name}/{version}`
-
-The API never accepts uploads or package publication requests.
 
 ## Publish a package
 
@@ -65,3 +66,7 @@ Every indexed package records its exact byte size and SHA-256 digest. NPK client
 ## Compatibility
 
 The package manifest retains the NPK v1 required fields: `name`, `version`, and `description`. Optional metadata is additive. Existing local `pkg install file.npk` behavior remains valid.
+
+## Local Worker development
+
+Install Wrangler and run `npx wrangler dev` from this directory. Deploy with `npx wrangler deploy`. The same source is deployed by the Cloudflare Workers API integration.
