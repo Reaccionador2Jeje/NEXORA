@@ -54,7 +54,9 @@ object NexoraRootfsArchive {
 
             staging.deleteRecursively()
             extract(temporaryArchive, staging)
-            require(File(staging, "bin/busybox").exists()) { "extracted rootfs is missing /bin/busybox" }
+            require(File(staging, "bin/busybox").exists() || File(staging, "usr/bin/busybox").exists()) {
+                "extracted rootfs is missing BusyBox"
+            }
 
             previous.deleteRecursively()
             if (active.exists()) {
@@ -102,9 +104,10 @@ object NexoraRootfsArchive {
                         "rootfs expanded size exceeds the 4 GiB validation limit"
                     }
                 }
-                if (normalized == "bin/busybox") hasBusybox = true
+                if (normalized == "bin/busybox" || normalized == "usr/bin/busybox") hasBusybox = true
                 if (normalized == "lib/ld-musl-aarch64.so.1" ||
-                    normalized == "lib64/ld-musl-aarch64.so.1"
+                    normalized == "lib64/ld-musl-aarch64.so.1" ||
+                    normalized == "usr/lib/ld-musl-aarch64.so.1"
                 ) hasMuslLoader = true
                 if (normalized == "etc/issue") {
                     val output = java.io.ByteArrayOutputStream()
@@ -162,6 +165,9 @@ object NexoraRootfsArchive {
                     }
                     entry.isFile -> {
                         ensureSafeParent(root, target)
+                        require(!Files.exists(target, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                            "duplicate rootfs file path: $relative"
+                        }
                         Files.createDirectories(target.parent)
                         Files.newOutputStream(target).use { output -> tar.copyTo(output) }
                         applyMode(target.toFile(), entry.mode, directory = false)
