@@ -36,11 +36,11 @@ The archive manifest still requires only `name`, `version`, and `description`. T
 3. Commit the updated `v1/index.json` to `main`.
 4. The Worker reads the latest committed index automatically; no backend filesystem upload or manual package migration is required.
 
-Every entry carries its release URL, exact byte size, and SHA-256 digest. The NPK client must verify size and digest before opening an archive.
+Every entry carries its release URL, exact byte size, and SHA-256 digest. The Android standard-build client verifies size and SHA-256 before saving a downloaded archive. `pkg fetch <name> [version]` downloads to `packages-inbox`; the user must explicitly run `pkg install packages-inbox/<file>.npk` to install its data payload.
 
 ## Security status
 
-The bootstrap index has no Ed25519 metadata signature yet. SHA-256 detects corruption but does not authenticate the publisher. Do not enable unattended remote installation until signature verification and a pinned public key are implemented in NMR.
+The bootstrap index has no Ed25519 metadata signature yet. SHA-256 detects corruption but does not authenticate the publisher. Remote catalogue browsing and verified downloads are available. Automatic remote installation remains disabled until signature verification and a pinned public key are implemented.
 
 ## Local development
 
