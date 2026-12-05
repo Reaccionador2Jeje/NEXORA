@@ -41,9 +41,8 @@ class NexoraLinuxRuntime(context: Context) : LinuxRuntimeEngine {
         if (!archive.isFile || archive.length() <= 0L || !rootfs.isDirectory || !readyMarker.isFile) return false
         val expected = "${archive.length()}:${archive.lastModified()}"
         return runCatching { readyMarker.readText().trim() == expected }.getOrDefault(false) &&
-            File(rootfs, "bin/busybox").exists() &&
-            (File(rootfs, "lib/ld-musl-aarch64.so.1").exists() ||
-                File(rootfs, "lib64/ld-musl-aarch64.so.1").exists())
+            (File(rootfs, "bin/busybox").exists() || File(rootfs, "usr/bin/busybox").exists()) &&
+            loaderFile().isFile
     }
 
     override fun install(
@@ -95,10 +94,7 @@ class NexoraLinuxRuntime(context: Context) : LinuxRuntimeEngine {
             done(127)
             return
         }
-        val loader = sequenceOf(
-            File(rootfs, "lib/ld-musl-aarch64.so.1"),
-            File(rootfs, "lib64/ld-musl-aarch64.so.1")
-        ).firstOrNull { it.isFile }
+        val loader = loaderFile().takeIf { it.isFile }
         if (loader == null) {
             line("NEXORA musl loader is missing.")
             done(126)
@@ -152,6 +148,12 @@ class NexoraLinuxRuntime(context: Context) : LinuxRuntimeEngine {
             done(exitCode)
         }.start()
     }
+
+    private fun loaderFile(): File = sequenceOf(
+        File(rootfs, "lib/ld-musl-aarch64.so.1"),
+        File(rootfs, "lib64/ld-musl-aarch64.so.1"),
+        File(rootfs, "usr/lib/ld-musl-aarch64.so.1")
+    ).firstOrNull { it.isFile } ?: File(rootfs, "lib/ld-musl-aarch64.so.1")
 
     private fun resolveExecutable(requested: String): File? {
         val candidate = if (requested.startsWith("/")) {
