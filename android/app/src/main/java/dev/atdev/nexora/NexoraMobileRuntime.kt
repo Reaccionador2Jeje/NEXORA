@@ -135,50 +135,85 @@ class NexoraMobileRuntime(context: Context) {
     }
 
     private fun install(archive: File): Result {
+        require(archive.length() in 1L..64L * 1024L * 1024L) { "NPK archive must be between 1 byte and 64 MiB" }
         val staging = File(cache, "npk-${System.nanoTime()}").apply { mkdirs() }
         try {
             var manifest: JSONObject? = null
             var entryCount = 0
             var expandedBytes = 0L
+            val seen = mutableSetOf<String>()
+            var payloadFiles = 0
             ZipInputStream(archive.inputStream().buffered()).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
                     entryCount += 1
-                    require(entryCount <= 4096) { "package contains too many archive entries" }
-                    val name = entry.name.replace('\\', '/')
-                    require(!name.startsWith("/") && name.split('/').none { it == ".." }) { "unsafe path in package archive" }
+                    require(entryCount <= 2048) { "package contains too many archive entries" }
+                    val rawName = entry.name
+                    val name = rawName.replace('\\\\', '/')
+                    val parts = name.trimEnd('/').split('/')
+                    require(name.isNotBlank() && !name.startsWith("/") &&
+                        !name.startsWith("../") && parts.none { it.isBlank() || it == "." || it == ".." || it.contains(':') }) {
+                        "unsafe path in package archive: $rawName"
+                    }
+                    require(seen.add(name)) { "duplicate package archive entry: $name" }
                     when {
                         name == "nexora-package.json" -> {
+                            require(!entry.isDirectory) { "package manifest must be a file" }
                             val bytes = readEntryLimited(zip, 64 * 1024)
                             manifest = JSONObject(bytes.toString(Charsets.UTF_8))
                         }
-                        name.startsWith("payload/") && !entry.isDirectory -> {
+                        name == "payload" || name == "payload/" -> Unit
+                        name.startsWith("payload/") && entry.isDirectory -> {
+                            val relative = name.removePrefix("payload/").trimEnd('/')
+                            val directory = File(staging, relative).canonicalFile
+                            require(directory.path.startsWith(staging.canonicalPath + File.separator)) { "payload directory escapes staging" }
+                            directory.mkdirs()
+                        }
+                        name.startsWith("payload/") -> {
                             val relative = name.removePrefix("payload/")
                             require(relative.isNotBlank()) { "empty payload path" }
                             val output = File(staging, relative).canonicalFile
                             require(output.path.startsWith(staging.canonicalPath + File.separator)) { "payload path escapes staging" }
                             output.parentFile?.mkdirs()
-                            val remaining = 64L * 1024L * 1024L - expandedBytes
+                            val remaining = 256L * 1024L * 1024L - expandedBytes
                             val written = FileOutputStream(output).use { copyEntryLimited(zip, it, remaining) }
                             expandedBytes += written
+                            payloadFiles += 1
                         }
+                        else -> error("unsupported NPK entry outside manifest/payload: $name")
                     }
                     zip.closeEntry()
                 }
             }
             val meta = manifest ?: error("missing nexora-package.json")
-            val name = safeName(meta.getString("name"))
+            require(meta.optString("type", "data") == "data") { "NPK v1 only installs data packages; executable packages are rejected" }
+            val packageName = safeName(meta.getString("name"))
             val version = meta.getString("version")
-            require(Regex("^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$").matches(version)) { "invalid package version" }
+            require(Regex("^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$").matches(version)) { "invalid package version; expected MAJOR.MINOR.PATCH" }
+            require(meta.optString("description").isNotBlank() && meta.optString("description").length <= 500) { "invalid package description" }
+            val architecture = meta.optString("architecture", "any")
+            require(architecture in setOf("any", "arm64", "x86_64")) { "unsupported package architecture: $architecture" }
             val payload = File(staging, "payload")
-            require(payload.isDirectory) { "package archive has no payload/ directory" }
-            val parent = File(packages, name).apply { mkdirs() }
+            require(payload.isDirectory && payloadFiles > 0) { "package archive has no payload files" }
+            val parent = File(packages, packageName).apply { mkdirs() }
             val destination = File(parent, version).canonicalFile
             require(destination.parentFile == parent.canonicalFile) { "invalid install destination" }
-            if (destination.exists()) destination.deleteRecursively()
-            require(payload.renameTo(destination)) { "could not install package payload" }
+            val backup = File(parent, "$version.previous")
+            if (backup.exists()) backup.deleteRecursively()
+            if (destination.exists()) require(destination.renameTo(backup)) { "could not preserve previous package version" }
+            if (!payload.renameTo(destination)) {
+                if (backup.exists()) backup.renameTo(destination)
+                error("could not install package payload")
+            }
             File(destination, "nexora-package.json").writeText(meta.toString(2), Charsets.UTF_8)
-            return Result(listOf("Installed ${meta.getString("name")} $version.", "Location: ${destination.absolutePath}"))
+            backup.deleteRecursively()
+            return Result(listOf(
+                "Installed ${meta.getString("name")} $version (data package).",
+                "Architecture: $architecture",
+                "Payload files: $payloadFiles",
+                "Location: ${destination.absolutePath}",
+                "Note: package data is stored only; no scripts or binaries are executed."
+            ))
         } finally {
             staging.deleteRecursively()
         }
