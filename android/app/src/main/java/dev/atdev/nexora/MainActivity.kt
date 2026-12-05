@@ -622,6 +622,22 @@ class MainActivity : Activity() {
                     }
                 }.start()
             }
+            "installed" -> {
+                val result = nexoraRuntime.execute("pkg list")
+                result.lines.forEach(::appendLine)
+            }
+            "install" -> {
+                val packagePath = tokens.getOrNull(1)
+                if (packagePath == null) { appendLine("Usage: pkg install <packages-inbox/file.npk>"); return }
+                val result = nexoraRuntime.execute("pkg install $packagePath")
+                result.lines.forEach(::appendLine)
+            }
+            "remove", "uninstall" -> {
+                val packageName = tokens.getOrNull(1)
+                if (packageName == null) { appendLine("Usage: pkg remove <package-name>"); return }
+                val result = nexoraRuntime.execute("pkg remove $packageName")
+                result.lines.forEach(::appendLine)
+            }
             "info", "repo-info" -> {
                 val name = tokens.getOrNull(1)
                 if (name == null) { appendLine("Usage: pkg info <package-name>"); return }
@@ -663,7 +679,7 @@ class MainActivity : Activity() {
                     }
                 }.start()
             }
-            else -> appendLine("Usage: pkg list | pkg info <name> | pkg fetch <name> [version]")
+            else -> appendLine("Usage: pkg list | pkg installed | pkg info <name> | pkg fetch <name> [version] | pkg install <file.npk> | pkg remove <name>")
         }
     }
 
@@ -908,7 +924,7 @@ class MainActivity : Activity() {
         when (command) {
             "help" -> {
                 appendLine("NEXORA TTY workspace: runtime, runtime-status, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
-                appendLine("NPK: pkg list | pkg info <name> | pkg fetch <name> [version] | npk-import <local-file>")
+                appendLine("NPK: pkg list | pkg installed | pkg info <name> | pkg fetch <name> [version] | pkg install <file.npk> | pkg remove <name> | npk-import <local-file>")
                 appendLine("TTY tools: npk-import, rootfs-import, folder-connect")
                 appendLine("Linux ELF: linux-exec /bin/busybox [args] — native AArch64/musl host-mode launch.")
                 appendLine("Host-mode is not chroot: absolute paths still refer to Android; device testing is required.")
