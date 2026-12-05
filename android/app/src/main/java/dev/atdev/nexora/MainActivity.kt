@@ -603,6 +603,70 @@ class MainActivity : Activity() {
         startActivityForResult(intent, 7402)
     }
 
+    private fun handleRepositoryPackageCommand(arguments: String) {
+        val tokens = arguments.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        val action = tokens.firstOrNull()?.lowercase(Locale.ROOT)
+        when (action) {
+            "list", "repo-list" -> {
+                input.isEnabled = false
+                Thread {
+                    val result = runCatching { NpkRepositoryClient().listPackages() }
+                    runOnUiThread {
+                        result.onSuccess { packages ->
+                            if (packages.isEmpty()) appendLine("NPK repository is online; no packages have been published yet.")
+                            else packages.forEach { appendLine("${it.name} ${it.version} [${it.architecture}] — ${it.description}") }
+                        }.onFailure { appendLine("NPK repository error: ${it.message}") }
+                        input.isEnabled = true
+                        promptLabel.text = prompt
+                        input.requestFocus()
+                    }
+                }.start()
+            }
+            "info", "repo-info" -> {
+                val name = tokens.getOrNull(1)
+                if (name == null) { appendLine("Usage: pkg info <package-name>"); return }
+                input.isEnabled = false
+                Thread {
+                    val result = runCatching { NpkRepositoryClient().listPackages().filter { it.name == name } }
+                    runOnUiThread {
+                        result.onSuccess { entries ->
+                            if (entries.isEmpty()) appendLine("Package not found: $name")
+                            else entries.forEach { appendLine("${it.name} ${it.version}\n  ${it.description}\n  Architecture: ${it.architecture}\n  Size: ${it.size} bytes\n  SHA-256: ${it.sha256}") }
+                        }.onFailure { appendLine("NPK repository error: ${it.message}") }
+                        input.isEnabled = true
+                        promptLabel.text = prompt
+                        input.requestFocus()
+                    }
+                }.start()
+            }
+            "fetch", "download" -> {
+                val name = tokens.getOrNull(1)
+                val version = tokens.getOrNull(2)
+                if (name == null) { appendLine("Usage: pkg fetch <package-name> [version]"); return }
+                input.isEnabled = false
+                appendLine("Downloading NPK metadata and verifying the package checksum...")
+                Thread {
+                    val result = runCatching {
+                        val client = NpkRepositoryClient()
+                        val entry = client.listPackages().filter { it.name == name }
+                            .let { matches -> if (version == null) matches.maxByOrNull { it.version } else matches.firstOrNull { it.version == version } }
+                            ?: error("package/version not found")
+                        val inbox = File(nexoraRuntime.home, "packages-inbox").apply { mkdirs() }
+                        client.download(entry, inbox)
+                    }
+                    runOnUiThread {
+                        result.onSuccess { appendLine("Verified NPK downloaded to: ${it.absolutePath}") }
+                            .onFailure { appendLine("NPK download failed: ${it.message}") }
+                        input.isEnabled = true
+                        promptLabel.text = prompt
+                        input.requestFocus()
+                    }
+                }.start()
+            }
+            else -> appendLine("Usage: pkg list | pkg info <name> | pkg fetch <name> [version]")
+        }
+    }
+
     private fun openNpkPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -813,7 +877,7 @@ class MainActivity : Activity() {
         appendLine("NEXORA 0.4.0 — ANDROID TTY")
         appendLine("NEXORA Mobile workspace: ACTIVE")
         appendLine("Home: ${nexoraRuntime.home.absolutePath}")
-        appendLine("NPK workspace manager: READY")
+        appendLine("NPK repository client: READY (GitHub Releases + SHA-256)")
         appendLine("Pure TTY interface — no graphical desktop")
         appendLine("Your Terminal. Your Universe.")
         appendLine("")
@@ -844,7 +908,7 @@ class MainActivity : Activity() {
         when (command) {
             "help" -> {
                 appendLine("NEXORA TTY workspace: runtime, runtime-status, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
-                appendLine("NPK: pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>")
+                appendLine("NPK: pkg list | pkg info <name> | pkg fetch <name> [version] | npk-import <local-file>")
                 appendLine("TTY tools: npk-import, rootfs-import, folder-connect")
                 appendLine("Linux ELF: linux-exec /bin/busybox [args] — native AArch64/musl host-mode launch.")
                 appendLine("Host-mode is not chroot: absolute paths still refer to Android; device testing is required.")
@@ -853,6 +917,8 @@ class MainActivity : Activity() {
             "version" -> appendLine("NEXORA Android 0.4.0 — TTY / NMR / NPK")
             "clear", "cls" -> output.text = ""
             "npk-import" -> openNpkPicker()
+            "pkg" -> handleRepositoryPackageCommand(argument)
+            "repo" -> handleRepositoryPackageCommand(argument)
             "rootfs-import" -> openRootfsPicker()
             "linux-exec" -> runLinuxCommand(argument)
             "folder-connect" -> openAndroidFolderPicker()
