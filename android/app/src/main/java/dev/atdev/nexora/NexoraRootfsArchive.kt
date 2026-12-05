@@ -6,12 +6,15 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
 /**
- * Imports the NEXORA-produced rootfs archive without extracting or executing it.
- * The archive is accepted only when it contains the expected AArch64/musl
- * userspace markers and the NEXORA issue file.
+ * Imports and extracts a NEXORA-produced rootfs.
+ *
+ * The archive is validated before it replaces the active runtime. Links are
+ * deferred until regular files have been extracted so an archive cannot use a
+ * symlink entry to redirect later writes outside the staging directory.
  */
 object NexoraRootfsArchive {
     private const val MAX_ARCHIVE_BYTES = 2L * 1024L * 1024L * 1024L
@@ -22,13 +25,17 @@ object NexoraRootfsArchive {
         require(runtimeDirectory.exists() || runtimeDirectory.mkdirs()) {
             "could not create NEXORA runtime directory"
         }
-        val temporary = File(runtimeDirectory, "rootfs.tar.importing")
-        val destination = File(runtimeDirectory, "rootfs.tar")
+        val temporaryArchive = File(runtimeDirectory, "rootfs.tar.importing")
+        val archive = File(runtimeDirectory, "rootfs.tar")
+        val staging = File(runtimeDirectory, "rootfs.new")
+        val active = File(runtimeDirectory, "rootfs")
+        val previous = File(runtimeDirectory, "rootfs.previous")
         val marker = File(runtimeDirectory, "rootfs.ready")
+
         try {
             var copied = 0L
             source.use { input ->
-                FileOutputStream(temporary).use { output ->
+                FileOutputStream(temporaryArchive).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
                         val count = input.read(buffer)
@@ -43,21 +50,34 @@ object NexoraRootfsArchive {
                 }
             }
             require(copied > 1024L) { "selected file is too small to be a rootfs archive" }
-            validate(temporary)
+            validate(temporaryArchive)
 
+            staging.deleteRecursively()
+            extract(temporaryArchive, staging)
+            require(File(staging, "bin/busybox").exists()) { "extracted rootfs is missing /bin/busybox" }
+
+            previous.deleteRecursively()
+            if (active.exists()) {
+                require(active.renameTo(previous)) { "could not move the previous NEXORA rootfs aside" }
+            }
             try {
+                require(staging.renameTo(active)) { "could not activate the extracted NEXORA rootfs" }
                 Files.move(
-                    temporary.toPath(),
-                    destination.toPath(),
+                    temporaryArchive.toPath(),
+                    archive.toPath(),
                     StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.ATOMIC_MOVE
                 )
-            } catch (_: Exception) {
-                Files.move(temporary.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } catch (error: Exception) {
+                active.deleteRecursively()
+                if (previous.exists()) previous.renameTo(active)
+                throw error
             }
-            marker.writeText("${destination.length()}:${destination.lastModified()}", Charsets.UTF_8)
+            previous.deleteRecursively()
+            marker.writeText("${archive.length()}:${archive.lastModified()}", Charsets.UTF_8)
         } catch (error: Exception) {
-            temporary.delete()
+            temporaryArchive.delete()
+            staging.deleteRecursively()
             throw error
         }
     }
@@ -108,6 +128,104 @@ object NexoraRootfsArchive {
         require(issue.toString(Charsets.UTF_8).contains("NEXORA", ignoreCase = true)) {
             "rootfs identity check failed: /etc/issue does not identify NEXORA"
         }
+    }
+
+    private fun extract(archive: File, destination: File) {
+        require(destination.mkdirs()) { "could not create rootfs staging directory" }
+        val root = destination.canonicalFile.toPath()
+        val deferredLinks = mutableListOf<org.apache.commons.compress.archivers.tar.TarArchiveEntry>()
+        var entries = 0
+        var expandedBytes = 0L
+
+        TarArchiveInputStream(BufferedInputStream(archive.inputStream())).use { tar ->
+            while (true) {
+                val entry = tar.nextTarEntry ?: break
+                entries += 1
+                require(entries <= MAX_ENTRIES) { "rootfs contains too many archive entries" }
+                val relative = normalizeEntry(entry.name)
+                if (relative.isEmpty()) continue
+                if (entry.size > 0L) {
+                    expandedBytes += entry.size
+                    require(expandedBytes <= MAX_EXPANDED_BYTES) {
+                        "rootfs expanded size exceeds the 4 GiB extraction limit"
+                    }
+                }
+                val target = root.resolve(relative).normalize()
+                require(target.startsWith(root)) { "rootfs entry escapes its staging directory" }
+
+                when {
+                    entry.isSymbolicLink || entry.isLink -> deferredLinks += entry
+                    entry.isDirectory -> {
+                        ensureSafeParent(root, target)
+                        Files.createDirectories(target)
+                        applyMode(target.toFile(), entry.mode, directory = true)
+                    }
+                    entry.isFile -> {
+                        ensureSafeParent(root, target)
+                        Files.createDirectories(target.parent)
+                        Files.newOutputStream(target).use { output -> tar.copyTo(output) }
+                        applyMode(target.toFile(), entry.mode, directory = false)
+                    }
+                    else -> {
+                        // Device nodes, sockets and FIFOs are intentionally not created in an app sandbox.
+                        tar.skipEntryData()
+                    }
+                }
+            }
+        }
+
+        deferredLinks.forEach { entry ->
+            val relative = normalizeEntry(entry.name)
+            val target = root.resolve(relative).normalize()
+            require(target.startsWith(root)) { "rootfs link path escapes its staging directory" }
+            ensureSafeParent(root, target)
+            require(!Files.exists(target, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                "duplicate rootfs path: $relative"
+            }
+            Files.createDirectories(target.parent)
+
+            if (entry.isSymbolicLink) {
+                val rawLink = entry.linkName
+                val resolved = resolveLinkTarget(root, target.parent, rawLink)
+                val linkValue = if (rawLink.startsWith("/")) target.parent.relativize(resolved) else Path.of(rawLink)
+                Files.createSymbolicLink(target, linkValue)
+            } else if (entry.isLink) {
+                val linkSource = root.resolve(normalizeEntry(entry.linkName)).normalize()
+                require(linkSource.startsWith(root) && Files.isRegularFile(linkSource)) {
+                    "invalid rootfs hard-link target: ${entry.linkName}"
+                }
+                Files.createLink(target, linkSource)
+            }
+        }
+    }
+
+    private fun resolveLinkTarget(root: Path, parent: Path, rawTarget: String): Path {
+        val resolved = if (rawTarget.startsWith("/")) {
+            root.resolve(rawTarget.removePrefix("/")).normalize()
+        } else {
+            parent.resolve(rawTarget).normalize()
+        }
+        require(resolved.startsWith(root)) { "rootfs symlink points outside its filesystem: $rawTarget" }
+        return resolved
+    }
+
+    private fun ensureSafeParent(root: Path, target: Path) {
+        var parent = target.parent ?: root
+        while (parent != root && parent.startsWith(root)) {
+            if (Files.exists(parent, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                require(!Files.isSymbolicLink(parent)) { "rootfs archive attempts to write through a symlink" }
+            }
+            parent = parent.parent ?: root
+        }
+        require(parent == root) { "rootfs path escapes its staging directory" }
+    }
+
+    private fun applyMode(file: File, mode: Int, directory: Boolean) {
+        file.setReadable(mode and 0b100100100 != 0, false)
+        file.setWritable(mode and 0b010010010 != 0, false)
+        file.setExecutable(directory || mode and 0b001001001 != 0, false)
+        file.setReadable(true, true)
+        file.setWritable(true, true)
     }
 
     private fun normalizeEntry(rawName: String): String {
