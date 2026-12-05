@@ -613,6 +613,30 @@ class MainActivity : Activity() {
         startActivityForResult(intent, 7403)
     }
 
+    private fun runLinuxCommand(command: String) {
+        if (command.isBlank()) {
+            appendLine("Usage: linux-exec /bin/busybox [arguments]")
+            return
+        }
+        input.isEnabled = false
+        appendLine("[NEXORA ELF host-mode] $command")
+        linuxRuntime.execute(
+            command = command,
+            user = username,
+            uid = runtimeUid,
+            androidShared = null,
+            line = { text -> runOnUiThread { appendLine(text) } },
+            done = { code ->
+                runOnUiThread {
+                    appendLine("[NEXORA process exited: $code]")
+                    input.isEnabled = true
+                    promptLabel.text = prompt
+                    input.requestFocus()
+                }
+            }
+        )
+    }
+
     private fun openRootfsPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -821,14 +845,16 @@ class MainActivity : Activity() {
             "help" -> {
                 appendLine("NEXORA TTY workspace: runtime, runtime-status, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
                 appendLine("NPK: pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>")
-                appendLine("TTY tools: npk-import (select a .npk archive), rootfs-import (install rootfs.tar), folder-connect (grant shared-folder access)")
-                appendLine("Linux userspace: independent AArch64/musl build; native ELF execution is being integrated.")
+                appendLine("TTY tools: npk-import, rootfs-import, folder-connect")
+                appendLine("Linux ELF: linux-exec /bin/busybox [args] — native AArch64/musl host-mode launch.")
+                appendLine("Host-mode is not chroot: absolute paths still refer to Android; device testing is required.")
             }
-            "runtime-status" -> appendLine(if (linuxRuntime.isInstalled()) "NEXORA AArch64/musl rootfs archive: present; ELF execution backend pending." else "NEXORA AArch64/musl rootfs: not installed. Build the NEXORA Runtime workflow first.")
+            "runtime-status" -> appendLine(if (linuxRuntime.isInstalled()) "NEXORA AArch64/musl rootfs: extracted. Android-linker ELF launcher: available for device testing (host-mode; no chroot isolation)." else "NEXORA AArch64/musl rootfs: not installed. Build the NEXORA Runtime workflow, then run rootfs-import.")
             "version" -> appendLine("NEXORA Android 0.4.0 — TTY / NMR / NPK")
             "clear", "cls" -> output.text = ""
             "npk-import" -> openNpkPicker()
             "rootfs-import" -> openRootfsPicker()
+            "linux-exec" -> runLinuxCommand(argument)
             "folder-connect" -> openAndroidFolderPicker()
             "install-ubuntu", "qemu-install" -> if (BuildConfig.QEMU_FEATURE) installUbuntuRuntime() else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
             "ubuntu-status" -> if (BuildConfig.QEMU_FEATURE) appendLine(
