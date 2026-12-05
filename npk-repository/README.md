@@ -2,7 +2,7 @@
 
 Official remote package repository for NEXORA Runtime (NMR) and NPK.
 
-**Repository status: bootstrap / development.** The index is intentionally empty until packages are reviewed and published. This repository does not claim that remote installation is enabled in NMR yet.
+**Repository status: bootstrap / development.** The index is intentionally empty until packages are reviewed and published. The Android standard build can browse and fetch remote package assets; package installation remains a separate, explicit local action.
 
 ## Durable hosting architecture
 
@@ -59,13 +59,13 @@ To validate the catalogue:
 
 ## Integrity and trust
 
-Every indexed package records its exact byte size and SHA-256 digest. NPK clients must verify both before opening an archive, and must retain the existing path-traversal, archive-size, and expanded-size protections.
+Every indexed package records its exact byte size and SHA-256 digest. The Android client verifies both before saving a remote archive. The local installer additionally enforces data-only package type, safe archive paths, duplicate-entry rejection, package metadata validation, and extraction limits.
 
-**Important:** the bootstrap repository does not yet have an Ed25519 signing key configured. SHA-256 detects accidental or transport corruption; it does not authenticate who published a package. Do not treat this development index as a trusted production source until repository metadata signatures and a pinned public key are implemented in the client. Never put a private signing key in Git.
+**Important:** the bootstrap repository does not yet have an Ed25519 signing key configured. SHA-256 detects accidental or transport corruption; it does not authenticate who published a package. Remote fetching is available, but do not automate installation from the remote catalogue until Ed25519 metadata signatures and a pinned public key are implemented. Never put a private signing key in Git.
 
 ## Compatibility
 
-The package manifest retains the NPK v1 required fields: `name`, `version`, and `description`. Optional metadata is additive. Existing local `pkg install file.npk` behavior remains valid.
+The package manifest retains the NPK v1 required fields: `name`, `version`, and `description`. Optional metadata is additive. Android commands: `pkg list` lists remote packages, `pkg info <name>` shows remote metadata, `pkg fetch <name> [version]` downloads and verifies an asset, and `pkg install packages-inbox/<file>.npk` explicitly installs a local data package into the private NEXORA prefix.
 
 ## Local Worker development
 
