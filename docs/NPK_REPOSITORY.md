@@ -2,48 +2,46 @@
 
 NPK's remote repository is a separate subsystem from AtDev Store. It distributes NEXORA Runtime data packages in the existing NPK v1 ZIP format.
 
-## Repository layout
+## Durable service layout
 
-The initial repository implementation lives in `npk-repository/`:
+- Cloudflare Worker `nexora-npk-api`: read-only API, deployed from `npk-repository/worker/src/index.js`.
+- GitHub main branch: canonical `v1/index.json` catalogue.
+- GitHub Releases: versioned `.npk` binary assets, retained independently of the API runtime.
+- `publisher/npk_repo.py`: validates archives, computes SHA-256, uploads release assets, and updates the catalogue.
+- `schemas/index.schema.json`: machine-readable index schema.
+- `backend/server.py`: legacy local/Docker API for development and offline testing; it is not the production host.
 
-- `v1/index.json`: public, versioned repository index.
-- `schemas/index.schema.json`: JSON Schema for index consumers and tooling.
-- `publisher/npk_repo.py`: package inspection, SHA-256 calculation, GitHub Release upload, and index update.
-- `backend/server.py`: read-only JSON API.
-- `backend/Dockerfile`: minimal unprivileged API container.
-- `tests/test_repo.py`: offline tests for the index and archive validation.
+The API is stateless. It does not write package data to an ephemeral container filesystem. A Worker redeploy therefore cannot delete package assets or the source catalogue.
+
+## Public API
+
+Base URL: `https://nexora-npk-api.cristopheriguaran-7.workers.dev`
+
+- `GET /health`
+- `GET /api/v1/index`
+- `GET /api/v1/packages/{name}`
+- `GET /api/v1/packages/{name}/{version}`
+
+Static fallback:
+`https://raw.githubusercontent.com/Reaccionador2Jeje/NEXORA/main/npk-repository/v1/index.json`
 
 ## Existing NPK v1 compatibility
 
 The archive manifest still requires only `name`, `version`, and `description`. The publisher accepts optional `architecture`, `dependencies`, and `type` metadata. Remote NPK v1 currently accepts `type=data` only. This deliberately matches NMR's current behavior: packages install resources into the private NEXORA prefix and do not run executable code.
 
-The archive validation limits match NMR's current 64 MiB compressed archive cap and 2,048-entry cap; the repository publisher additionally limits expanded content to 256 MiB.
+## Publishing
 
-## Client integration contract
+1. Validate a local package with `publisher/npk_repo.py check-package`.
+2. Publish its immutable versioned asset to a GitHub Release.
+3. Commit the updated `v1/index.json` to `main`.
+4. The Worker reads the latest committed index automatically; no backend filesystem upload or manual package migration is required.
 
-NMR remote support should eventually:
+Every entry carries its release URL, exact byte size, and SHA-256 digest. The NPK client must verify size and digest before opening an archive.
 
-1. Fetch the index over HTTPS and validate `schemaVersion`.
-2. Resolve a package name and compatible version from the index.
-3. Check architecture and dependency constraints before downloading.
-4. Download the exact `artifact.url`.
-5. Check exact byte size and SHA-256 before opening the ZIP.
-6. Reuse the current NPK v1 extraction protections and private-prefix installation transaction.
-7. Record installed package source, version, checksum, and dependencies for update and rollback support.
+## Security status
 
-Do not add a network installer to NMR until repository metadata signing and a pinned public key are implemented. The bootstrap index explicitly marks signatures as not configured. SHA-256 alone is an integrity checksum, not publisher authentication.
+The bootstrap index has no Ed25519 metadata signature yet. SHA-256 detects corruption but does not authenticate the publisher. Do not enable unattended remote installation until signature verification and a pinned public key are implemented in NMR.
 
-## API
+## Local development
 
-The API is read-only by design. Package publishing is a maintainer action performed with the GitHub CLI, outside the public service. See [the repository README](../npk-repository/README.md) for endpoints and publishing instructions.
-
-## Deployment
-
-Build the container from the `npk-repository` directory:
-
-```sh
-docker build -f backend/Dockerfile -t nexora-npk-api .
-docker run --rm -p 8080:8080 nexora-npk-api
-```
-
-The service can be deployed to a container host using the same Dockerfile and a port supplied through `PORT`.
+From `npk-repository/worker`, run `npx wrangler dev`; deploy with `npx wrangler deploy`. The old Docker backend remains a local compatibility/testing option, not the production API.
