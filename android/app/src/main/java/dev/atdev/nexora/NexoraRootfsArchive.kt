@@ -168,7 +168,8 @@ object NexoraRootfsArchive {
                     }
                     else -> {
                         // Device nodes, sockets and FIFOs are intentionally not created in an app sandbox.
-                        tar.skipEntryData()
+                        val skipBuffer = ByteArray(8192)
+                        while (tar.read(skipBuffer) >= 0) { /* consume unsupported entry */ }
                     }
                 }
             }
@@ -187,7 +188,7 @@ object NexoraRootfsArchive {
             if (entry.isSymbolicLink) {
                 val rawLink = entry.linkName
                 val resolved = resolveLinkTarget(root, target.parent, rawLink)
-                val linkValue = if (rawLink.startsWith("/")) target.parent.relativize(resolved) else Path.of(rawLink)
+                val linkValue = if (rawLink.startsWith("/")) target.parent.relativize(resolved) else java.nio.file.Paths.get(rawLink)
                 Files.createSymbolicLink(target, linkValue)
             } else if (entry.isLink) {
                 val linkSource = root.resolve(normalizeEntry(entry.linkName)).normalize()
