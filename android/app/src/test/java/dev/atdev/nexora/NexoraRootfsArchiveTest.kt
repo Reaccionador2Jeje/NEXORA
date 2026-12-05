@@ -16,6 +16,9 @@ class NexoraRootfsArchiveTest {
         try {
             NexoraRootfsArchive.install(ByteArrayInputStream(validRootfs()), directory)
             assertTrue(File(directory, "rootfs.tar").isFile)
+            assertTrue(File(directory, "rootfs/bin/busybox").isFile)
+            assertTrue(File(directory, "rootfs/lib/ld-musl-aarch64.so.1").isFile)
+            assertTrue(File(directory, "rootfs/etc/issue").readText().contains("NEXORA"))
             assertTrue(File(directory, "rootfs.ready").readText().startsWith(File(directory, "rootfs.tar").length().toString()))
         } finally {
             directory.deleteRecursively()
@@ -52,7 +55,10 @@ class NexoraRootfsArchiveTest {
 
     private fun add(tar: TarArchiveOutputStream, name: String, value: String) {
         val data = value.toByteArray(Charsets.UTF_8)
-        val entry = TarArchiveEntry(name).apply { size = data.size.toLong() }
+        val entry = TarArchiveEntry(name).apply {
+            size = data.size.toLong()
+            mode = if (name.contains("busybox") || name.contains("ld-musl")) 0b111101101 else 0b110100100
+        }
         tar.putArchiveEntry(entry)
         tar.write(data)
         tar.closeArchiveEntry()
