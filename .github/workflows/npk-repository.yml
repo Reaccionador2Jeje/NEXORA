@@ -44,3 +44,7 @@ jobs:
           test -s npk-repository/worker/src/index.js
           test -s npk-repository/worker/wrangler.toml
           grep -q 'nexora-npk-api' npk-repository/worker/wrangler.toml
+      - name: Probe production Cloudflare Worker
+        run: |
+          curl --fail --silent --show-error https://nexora-npk-api.cristopheriguaran-7.workers.dev/health | python -c 'import json,sys; d=json.load(sys.stdin); assert d["status"] == "ok" and d["apiVersion"] == 1'
+          curl --fail --silent --show-error https://nexora-npk-api.cristopheriguaran-7.workers.dev/api/v1/index | python -c 'import json,sys; d=json.load(sys.stdin); assert d["schemaVersion"] == 1 and isinstance(d["packages"], list)'
