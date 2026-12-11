@@ -29,7 +29,8 @@ class NexoraMobileRuntime(context: Context) {
                 "help" -> Result(listOf(
                     "NEXORA bootstrap workspace (not a full Linux shell)",
                     "help, runtime, pwd, ls [path], cd [path], mkdir <path>, touch <file>, cat <file>, echo <text>, whoami, uname, env",
-                    "pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>"
+                    "npk list | npk install <file.npk> | npk info <name> | npk remove <name>",
+                    "npk login | npk logout | npk publish <directory|GitHub-URL>"
                 ))
                 "runtime" -> Result(listOf(
                     "NEXORA Android workspace: active",
@@ -90,7 +91,16 @@ class NexoraMobileRuntime(context: Context) {
     }
 
     private fun packageCommand(args: List<String>): Result {
-        require(args.isNotEmpty()) { "usage: pkg <list|install|info|remove>" }
+        require(args.isNotEmpty()) { "usage: npk <list|install|info|remove|login|logout|publish>" }
+        if (args[0].lowercase(Locale.ROOT) in setOf("login", "logout", "publish")) {
+            val publisher = NpkPublisher(context, root)
+            return when (args[0].lowercase(Locale.ROOT)) {
+                "login" -> { require(args.size == 1) { "usage: npk login" }; Result(publisher.login()) }
+                "logout" -> { require(args.size == 1) { "usage: npk logout" }; Result(publisher.logout()) }
+                "publish" -> { require(args.size == 2) { "usage: npk publish <directory|GitHub-URL>" }; Result(publisher.publish(args[1])) }
+                else -> error("unsupported NPK operation")
+            }
+        }
         return when (args[0].lowercase(Locale.ROOT)) {
             "list" -> {
                 require(args.size == 1) { "usage: pkg list" }
@@ -130,7 +140,7 @@ class NexoraMobileRuntime(context: Context) {
                 target.deleteRecursively()
                 Result(listOf("Removed ${args[1]}."))
             }
-            else -> Result(listOf("usage: pkg list | pkg install <file.npk> | pkg info <name> | pkg remove <name>"), 2)
+            else -> Result(listOf("usage: npk list | npk install <file.npk> | npk info <name> | npk remove <name> | npk login | npk publish <source>"), 2)
         }
     }
 
