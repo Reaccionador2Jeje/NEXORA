@@ -1,4 +1,3 @@
-#![rustfmt::skip]
 //! NPK v2 local package manager.
 //!
 //! Packages are ZIP archives containing nexora-package.json and payload/.
@@ -18,6 +17,7 @@ const MAX_ENTRIES: usize = 2048;
 const MANIFEST: &str = "nexora-package.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[rustfmt::skip]
 pub struct PackageManifest {
     pub schema_version: u32,
     pub name: String,
@@ -31,10 +31,13 @@ pub struct PackageManifest {
     pub executables: Vec<String>,
 }
 
+#[rustfmt::skip]
 fn default_package_type() -> String { "program".to_string() }
+#[rustfmt::skip]
 fn default_target() -> String { "any".to_string() }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[rustfmt::skip]
 struct InstalledPackage {
     manifest: PackageManifest,
     files: Vec<String>,
@@ -42,11 +45,13 @@ struct InstalledPackage {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
+#[rustfmt::skip]
 struct Registry {
     schema_version: u32,
     packages: BTreeMap<String, InstalledPackage>,
 }
 
+#[rustfmt::skip]
 fn prefix() -> PathBuf {
     if let Some(path) = env::var_os("NEXORA_PREFIX") {
         return PathBuf::from(path);
@@ -74,8 +79,10 @@ fn prefix() -> PathBuf {
     }
 }
 
+#[rustfmt::skip]
 fn registry_path() -> PathBuf { prefix().join("var/lib/npk/installed.json") }
 
+#[rustfmt::skip]
 fn load_registry() -> Result<Registry, String> {
     let path = registry_path();
     if !path.exists() {
@@ -85,6 +92,7 @@ fn load_registry() -> Result<Registry, String> {
     serde_json::from_slice(&bytes).map_err(|e| format!("invalid package registry: {e}"))
 }
 
+#[rustfmt::skip]
 fn save_registry(registry: &Registry) -> Result<(), String> {
     let path = registry_path();
     let parent = path.parent().ok_or("invalid registry path")?;
@@ -95,6 +103,7 @@ fn save_registry(registry: &Registry) -> Result<(), String> {
     fs::rename(&temp, &path).map_err(|e| format!("cannot update registry: {e}"))
 }
 
+#[rustfmt::skip]
 fn target_matches(target: &str) -> bool {
     match target {
         "any" => true,
@@ -107,12 +116,14 @@ fn target_matches(target: &str) -> bool {
     }
 }
 
+#[rustfmt::skip]
 fn valid_name(name: &str) -> bool {
     !name.is_empty() && name.len() <= 64 &&
         name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_' || b == b'.') &&
         name.as_bytes()[0].is_ascii_alphanumeric()
 }
 
+#[rustfmt::skip]
 fn safe_relative(path: &str) -> Result<PathBuf, String> {
     let p = Path::new(path);
     if p.as_os_str().is_empty() || p.is_absolute() ||
@@ -122,6 +133,7 @@ fn safe_relative(path: &str) -> Result<PathBuf, String> {
     Ok(p.to_path_buf())
 }
 
+#[rustfmt::skip]
 fn parse_package(path: &Path) -> Result<(PackageManifest, Vec<(PathBuf, Vec<u8>, u32)>), String> {
     let metadata = fs::metadata(path).map_err(|e| format!("cannot inspect {}: {e}", path.display()))?;
     if metadata.len() > MAX_ARCHIVE_BYTES {
@@ -192,6 +204,7 @@ fn parse_package(path: &Path) -> Result<(PackageManifest, Vec<(PathBuf, Vec<u8>,
     Ok((manifest, payload))
 }
 
+#[rustfmt::skip]
 pub fn run(args: &[String]) -> Result<(), String> {
     let Some(command) = args.first().map(String::as_str) else {
         print_help();
@@ -237,10 +250,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+#[rustfmt::skip]
 fn required<'a>(args: &'a [String], index: usize, usage: &str) -> Result<&'a str, String> {
     args.get(index).map(String::as_str).ok_or_else(|| format!("usage: {usage}"))
 }
 
+#[rustfmt::skip]
 fn install(path: &Path) -> Result<(), String> {
     let (manifest, payload) = parse_package(path)?;
     let mut registry = load_registry()?;
@@ -298,6 +313,7 @@ fn install(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[rustfmt::skip]
 fn list_packages() -> Result<(), String> {
     let registry = load_registry()?;
     if registry.packages.is_empty() {
@@ -310,6 +326,7 @@ fn list_packages() -> Result<(), String> {
     Ok(())
 }
 
+#[rustfmt::skip]
 fn info(name: &str) -> Result<(), String> {
     let registry = load_registry()?;
     let package = registry.packages.get(name).ok_or_else(|| format!("package not installed: {name}"))?;
@@ -323,6 +340,7 @@ fn info(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[rustfmt::skip]
 fn files(name: &str) -> Result<(), String> {
     let registry = load_registry()?;
     let package = registry.packages.get(name).ok_or_else(|| format!("package not installed: {name}"))?;
@@ -330,6 +348,7 @@ fn files(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[rustfmt::skip]
 fn remove(name: &str) -> Result<(), String> {
     let mut registry = load_registry()?;
     let package = registry.packages.remove(name).ok_or_else(|| format!("package not installed: {name}"))?;
@@ -344,6 +363,7 @@ fn remove(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[rustfmt::skip]
 pub fn find_installed_command(name: &str) -> Option<PathBuf> {
     if name.contains('/') || name.contains('\\') { return None; }
     let registry = load_registry().ok()?;
@@ -358,6 +378,7 @@ pub fn find_installed_command(name: &str) -> Option<PathBuf> {
     None
 }
 
+#[rustfmt::skip]
 fn print_help() {
     println!("NPK — NEXORA Package Manager");
     println!("Usage: npk <command>");
