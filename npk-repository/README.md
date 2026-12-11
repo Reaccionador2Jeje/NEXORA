@@ -2,20 +2,17 @@
 
 Official remote package repository for NEXORA Runtime (NMR) and NPK.
 
-**Repository status: bootstrap / development.** The index is intentionally empty until packages are reviewed and published. The Android standard build can browse and fetch remote package assets; package installation remains a separate, explicit local action.
+**Repository status: development.** The index is intentionally empty until packages are reviewed and published. NPK v1 remote archives remain data-only; executable payloads are not enabled.
 
-## Durable hosting architecture
+## Hosting architecture
 
-- **Cloudflare Workers** hosts the read-only API. It does not keep package files on a local server disk and does not sleep like a free container service.
-- **GitHub Releases** stores immutable, versioned `.npk` package assets.
+- **Cloudflare Workers** serves the read-only API and proxies private package downloads.
+- **Tigris** stores versioned `.npk` artifacts in the private `nexora-packages` bucket.
 - **GitHub main branch** stores the versioned JSON catalogue at `v1/index.json`.
-- The Worker fetches the catalogue from GitHub and exposes the stable API routes below.
-
-Package data is deliberately separate from the API runtime. Redeploying or replacing the Worker cannot erase a published release asset or the catalogue in Git.
+- **GitHub Actions** validates package archives, uploads them to Tigris, and commits the updated catalogue.
+- The Worker uses a dedicated read-only Tigris key and short-lived AWS Signature V4 requests. The write key is only available to GitHub Actions.
 
 ## Package format
-
-Package payloads remain `.npk` ZIP archives using the existing NPK v1 layout:
 
 ```
 example.npk
@@ -26,47 +23,50 @@ example.npk
             └── README.txt
 ```
 
-The current NMR package format installs data/resources only. This repository does not enable arbitrary executable code, shell scripts, ELF binaries, APKs, or elevated privileges.
+The current NPK v1 remote repository accepts data/resources only. It rejects arbitrary executable code, shell scripts, ELF binaries, APKs, and elevated privileges.
 
 ## Public endpoints
-
-Production API (Cloudflare Workers):
 
 - `https://nexora-npk-api.cristopheriguaran-7.workers.dev/health`
 - `https://nexora-npk-api.cristopheriguaran-7.workers.dev/api/v1/index`
 - `https://nexora-npk-api.cristopheriguaran-7.workers.dev/api/v1/packages/{name}`
 - `https://nexora-npk-api.cristopheriguaran-7.workers.dev/api/v1/packages/{name}/{version}`
+- `https://nexora-npk-api.cristopheriguaran-7.workers.dev/api/v1/artifacts/{name}/{version}`
 
-Static catalogue fallback:
+## Configure secrets
 
-`https://raw.githubusercontent.com/Reaccionador2Jeje/NEXORA/main/npk-repository/v1/index.json`
+GitHub Actions repository secrets:
+
+- `TIGRIS_ACCESS_KEY_ID`: Tigris publisher key ID (read/write on this bucket).
+- `TIGRIS_SECRET_ACCESS_KEY`: matching publisher secret.
+- `TIGRIS_BUCKET`: `nexora-packages`.
+- `TIGRIS_ENDPOINT`: `https://t3.storage.dev`.
+
+Cloudflare Worker secrets (use the separate read-only downloader key):
+
+- `TIGRIS_ACCESS_KEY_ID`
+- `TIGRIS_SECRET_ACCESS_KEY`
+
+The non-secret bucket and region are in `worker/wrangler.toml`. Never commit or paste access keys into Git, package archives, or chat.
 
 ## Publish a package
 
-Requirements: Python 3.11+, GitHub CLI (`gh`) authenticated with permission to create/update Releases in the NEXORA repository.
+1. Place a reviewed `.npk` archive in `npk-repository/packages/`, or use the workflow's manual dispatch input with a repository-relative path.
+2. In GitHub Actions, run **NPK Tigris Publisher** (or push a new archive under `npk-repository/packages/`).
+3. The workflow validates the archive, uploads it to the private bucket, updates `v1/index.json`, validates the catalogue, and commits the catalogue.
+4. The Worker serves the artifact through the public API without exposing the bucket or long-lived credentials.
 
-1. Build a valid NPK v1 ZIP archive.
-2. Validate it:
-   `python3 npk-repository/publisher/npk_repo.py check-package ./example.npk`
-3. Publish its asset and update the local index:
-   `python3 npk-repository/publisher/npk_repo.py publish --package ./example.npk --repo Reaccionador2Jeje/NEXORA --index npk-repository/v1/index.json`
-4. Review the changed index, then commit and push it to `main`.
+Manual local validation:
 
-The publisher uses the GitHub CLI process directly (no shell interpolation), uploads the package to a versioned GitHub Release, computes SHA-256, and adds the exact asset URL to the index. The index update is a local file change; review it before committing.
-
-To validate the catalogue:
-`python3 npk-repository/publisher/npk_repo.py validate-index --index npk-repository/v1/index.json`
+```sh
+python3 npk-repository/publisher/npk_repo.py check-package ./example.npk
+python3 npk-repository/publisher/npk_repo.py validate-index --index npk-repository/v1/index.json
+```
 
 ## Integrity and trust
 
-Every indexed package records its exact byte size and SHA-256 digest. The Android client verifies both before saving a remote archive. The local installer additionally enforces data-only package type, safe archive paths, duplicate-entry rejection, package metadata validation, and extraction limits.
-
-**Important:** the bootstrap repository does not yet have an Ed25519 signing key configured. SHA-256 detects accidental or transport corruption; it does not authenticate who published a package. Remote fetching is available, but do not automate installation from the remote catalogue until Ed25519 metadata signatures and a pinned public key are implemented. Never put a private signing key in Git.
-
-## Compatibility
-
-The package manifest retains the NPK v1 required fields: `name`, `version`, and `description`. Optional metadata is additive. Android commands: `pkg list` lists remote packages, `pkg info <name>` shows remote metadata, `pkg fetch <name> [version]` downloads and verifies an asset, and `pkg install packages-inbox/<file>.npk` explicitly installs a local data package into the private NEXORA prefix.
+Every indexed package records its byte size and SHA-256 digest. SHA-256 detects accidental or transport corruption; it does not authenticate the publisher. Ed25519 metadata signing and a pinned public key are not yet configured. Do not automate remote installation until signature verification is implemented. Remote archives remain data-only.
 
 ## Local Worker development
 
-Install Wrangler and run `npx wrangler dev` from this directory. Deploy with `npx wrangler deploy`. The same source is deployed by the Cloudflare Workers API integration.
+Run `npx wrangler dev` from `npk-repository/worker`. Deploy with `npx wrangler deploy` after configuring the two read-only Tigris Worker secrets.
