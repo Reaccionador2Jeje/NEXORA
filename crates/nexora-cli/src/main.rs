@@ -1,5 +1,5 @@
-mod qemu;
 mod npk;
+mod qemu;
 
 use std::collections::BTreeSet;
 use std::env;
