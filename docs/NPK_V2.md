@@ -49,6 +49,26 @@ also have the executable bit set in the ZIP Unix mode metadata.
 A Linux/glibc executable is not an Android executable. Publishers must build
 separate artifacts for Linux and Android targets.
 
+## Building packages
+
+A package source directory contains the manifest and a `payload/` directory.
+The packer reads the manifest, validates executable paths, preserves file
+permissions, and marks every manifest-declared executable as executable in the
+archive:
+
+```sh
+npk pack ./my-package ./my-package-1.0.0.npk
+npk verify ./my-package-1.0.0.npk
+```
+
+The repository includes a first Android ARM64 example at
+`examples/npk/hello-nexora-android`. It is a small `/system/bin/sh` program,
+not a Linux/glibc binary. Build it from the repository root with:
+
+```sh
+cargo run -p nexora-cli --bin npk -- pack examples/npk/hello-nexora-android ./hello-nexora-1.0.0-android-aarch64.npk
+```
+
 ## Commands
 
 ```sh
@@ -87,7 +107,7 @@ unexpected archive entries, unsupported package targets, duplicate package
 installs, and file collisions. Archive size is limited to 64 MiB, expanded
 payload to 256 MiB, and entries to 2,048. Installation is unprivileged.
 
-This first implementation supports local NPK v2 verification, installation,
+This first implementation supports local NPK v2 building, verification, installation,
 listing, inspection, execution lookup, and removal. Remote repository syncing,
 dependency resolution, package signatures, and automatic upgrades are not
 enabled yet. Do not distribute production packages until repository signatures
