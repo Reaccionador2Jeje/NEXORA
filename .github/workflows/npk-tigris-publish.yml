@@ -1,0 +1,65 @@
+name: NPK Tigris Publisher
+
+on:
+  workflow_dispatch:
+    inputs:
+      package_path:
+        description: Repository path to a reviewed .npk archive
+        required: true
+        type: string
+  push:
+    branches: [main]
+    paths: ["npk-repository/packages/**/*.npk"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: npk-tigris-publisher
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install publisher dependencies
+        run: python -m pip install boto3
+      - name: Select package
+        id: package
+        env:
+          INPUT_PATH: ${{ inputs.package_path }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            PACKAGE="$INPUT_PATH"
+          else
+            PACKAGE="$(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -E '^npk-repository/packages/.+\.npk$' | head -n 1)"
+          fi
+          test -n "$PACKAGE" && test -f "$PACKAGE"
+          echo "path=$PACKAGE" >> "$GITHUB_OUTPUT"
+      - name: Validate and upload to Tigris
+        env:
+          TIGRIS_ACCESS_KEY_ID: ${{ secrets.TIGRIS_ACCESS_KEY_ID }}
+          TIGRIS_SECRET_ACCESS_KEY: ${{ secrets.TIGRIS_SECRET_ACCESS_KEY }}
+          TIGRIS_BUCKET: ${{ secrets.TIGRIS_BUCKET }}
+          TIGRIS_ENDPOINT: ${{ secrets.TIGRIS_ENDPOINT }}
+          TIGRIS_REGION: auto
+        run: |
+          python -m py_compile npk-repository/publisher/npk_repo.py npk-repository/publisher/publish_tigris.py
+          python npk-repository/publisher/publish_tigris.py --package "${{ steps.package.outputs.path }}"
+          python npk-repository/publisher/npk_repo.py validate-index --index npk-repository/v1/index.json
+      - name: Commit catalogue
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add npk-repository/v1/index.json
+          if git diff --cached --quiet; then
+            echo "Catalogue unchanged"
+          else
+            git commit -m "Publish NPK package catalogue"
+            git push
+          fi
