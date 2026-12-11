@@ -8,6 +8,8 @@ use std::collections::BTreeMap;
 use std::env;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipWriter};
 use std::path::{Component, Path, PathBuf};
 use zip::ZipArchive;
 
@@ -230,6 +232,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
             let name = required(args, 1, "npk files <name>")?;
             files(name)?;
         }
+        "pack" => {
+            let directory = required(args, 1, "npk pack <package-directory> [output.npk]")?;
+            let output = args.get(2).map(PathBuf::from);
+            pack(Path::new(directory), output.as_deref())?;
+        }
         "verify" => {
             let file = required(args, 1, "npk verify <package.npk>")?;
             let (manifest, payload) = parse_package(Path::new(file))?;
@@ -253,6 +260,160 @@ pub fn run(args: &[String]) -> Result<(), String> {
 #[rustfmt::skip]
 fn required<'a>(args: &'a [String], index: usize, usage: &str) -> Result<&'a str, String> {
     args.get(index).map(String::as_str).ok_or_else(|| format!("usage: {usage}"))
+}
+
+#[rustfmt::skip]
+fn collect_package_files(
+    directory: &Path,
+    current: &Path,
+    files: &mut Vec<(PathBuf, PathBuf, u32)>,
+    total: &mut u64,
+) -> Result<(), String> {
+    let entries = fs::read_dir(current)
+        .map_err(|e| format!("cannot read {}: {e}", current.display()))?;
+    let mut paths = entries
+        .map(|entry| entry.map(|e| e.path()).map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    paths.sort();
+
+    for path in paths {
+        let metadata = fs::symlink_metadata(&path)
+            .map_err(|e| format!("cannot inspect {}: {e}", path.display()))?;
+        if metadata.file_type().is_symlink() {
+            return Err(format!("symbolic links are not allowed: {}", path.display()));
+        }
+        if metadata.is_dir() {
+            collect_package_files(directory, &path, files, total)?;
+            continue;
+        }
+        if !metadata.is_file() {
+            return Err(format!("unsupported filesystem entry: {}", path.display()));
+        }
+
+        let relative = path.strip_prefix(directory)
+            .map_err(|_| "package file escaped its payload directory".to_string())?;
+        let relative_text = relative.to_string_lossy().replace('\\', "/");
+        safe_relative(&relative_text)?;
+        *total = total.saturating_add(metadata.len());
+        if *total > MAX_EXPANDED_BYTES {
+            return Err("package payload exceeds the 256 MiB limit".to_string());
+        }
+        #[cfg(unix)]
+        let mode = {
+            use std::os::unix::fs::PermissionsExt;
+            metadata.permissions().mode() & 0o777
+        };
+        #[cfg(not(unix))]
+        let mode = 0o644;
+        files.push((relative.to_path_buf(), path, mode));
+        if files.len() > MAX_ENTRIES - 1 {
+            return Err("package contains too many files".to_string());
+        }
+    }
+    Ok(())
+}
+
+#[rustfmt::skip]
+fn pack(directory: &Path, requested_output: Option<&Path>) -> Result<(), String> {
+    let root = directory.canonicalize()
+        .map_err(|e| format!("cannot open package directory {}: {e}", directory.display()))?;
+    if !root.is_dir() {
+        return Err("package source must be a directory".to_string());
+    }
+    let manifest_path = root.join(MANIFEST);
+    let manifest_bytes = fs::read(&manifest_path)
+        .map_err(|e| format!("cannot read {MANIFEST}: {e}"))?;
+    if manifest_bytes.len() > 1024 * 1024 {
+        return Err("package manifest exceeds the 1 MiB limit".to_string());
+    }
+    let manifest: PackageManifest = serde_json::from_slice(&manifest_bytes)
+        .map_err(|e| format!("invalid package manifest: {e}"))?;
+    if manifest.schema_version != 2 { return Err("pack only supports NPK schema_version 2".to_string()); }
+    if !valid_name(&manifest.name) { return Err("invalid package name".to_string()); }
+    if manifest.version.trim().is_empty() || manifest.version.len() > 64 { return Err("invalid package version".to_string()); }
+    if manifest.description.trim().is_empty() { return Err("package description is required".to_string()); }
+    if !matches!(manifest.package_type.as_str(), "program" | "library" | "data") {
+        return Err("package_type must be program, library, or data".to_string());
+    }
+    if !matches!(manifest.target.as_str(), "any" | "linux-x86_64" | "linux-aarch64" | "android-aarch64" | "wasm32-wasip1") {
+        return Err(format!("unsupported package target: {}", manifest.target));
+    }
+
+    let payload_root = root.join("payload");
+    if !payload_root.is_dir() {
+        return Err("package directory must contain a payload/ directory".to_string());
+    }
+    let mut files = Vec::new();
+    let mut total = 0u64;
+    collect_package_files(&payload_root, &payload_root, &mut files, &mut total)?;
+    let relative_files = files.iter().map(|(relative, _, _)| relative.clone()).collect::<Vec<_>>();
+    for executable in &manifest.executables {
+        let safe = safe_relative(executable)?;
+        if !relative_files.contains(&safe) {
+            return Err(format!("declared executable is missing: {}", safe.display()));
+        }
+        let item = files.iter().find(|(p, _, _)| *p == safe).expect("checked above");
+        if item.2 & 0o111 == 0 {
+            return Err(format!("declared executable does not have an executable permission bit: {}", safe.display()));
+        }
+    }
+    if manifest.package_type == "program" && manifest.executables.is_empty() {
+        return Err("program packages must declare at least one executable".to_string());
+    }
+    if manifest.package_type != "program" && !manifest.executables.is_empty() {
+        return Err("only program packages may declare executables".to_string());
+    }
+
+    let output = requested_output.map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(format!("{}-{}.npk", manifest.name, manifest.version)));
+    let output_absolute = if output.is_absolute() {
+        output.clone()
+    } else {
+        env::current_dir().map_err(|e| e.to_string())?.join(&output)
+    };
+    if output_absolute.starts_with(&root) {
+        return Err("output archive cannot be created inside the source package directory".to_string());
+    }
+    if let Some(parent) = output_absolute.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("cannot create output directory {}: {e}", parent.display()))?;
+    }
+
+    let temporary = output_absolute.with_extension("npk.tmp");
+    let file = File::create(&temporary)
+        .map_err(|e| format!("cannot create {}: {e}", temporary.display()))?;
+    let mut writer = ZipWriter::new(file);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+    writer.start_file(MANIFEST, options)
+        .map_err(|e| format!("cannot write package manifest: {e}"))?;
+    writer.write_all(&manifest_bytes)
+        .map_err(|e| format!("cannot write package manifest: {e}"))?;
+
+    for (relative, source, mode) in &files {
+        let archive_path = format!("payload/{}", relative.to_string_lossy().replace('\\', "/"));
+        let options = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Deflated)
+            .unix_permissions(*mode);
+        writer.start_file(&archive_path, options)
+            .map_err(|e| format!("cannot add {archive_path}: {e}"))?;
+        let bytes = fs::read(source)
+            .map_err(|e| format!("cannot read {}: {e}", source.display()))?;
+        writer.write_all(&bytes)
+            .map_err(|e| format!("cannot write {archive_path}: {e}"))?;
+    }
+    let file = writer.finish().map_err(|e| format!("cannot finish NPK archive: {e}"))?;
+    file.sync_all().map_err(|e| format!("cannot flush NPK archive: {e}"))?;
+    let size = fs::metadata(&temporary).map_err(|e| e.to_string())?.len();
+    if size > MAX_ARCHIVE_BYTES {
+        let _ = fs::remove_file(&temporary);
+        return Err("built NPK archive exceeds the 64 MiB limit".to_string());
+    }
+    fs::rename(&temporary, &output_absolute)
+        .map_err(|e| format!("cannot finalize {}: {e}", output_absolute.display()))?;
+
+    println!("Built {} {} ({})", manifest.name, manifest.version, output_absolute.display());
+    println!("Files: {} | Payload: {} bytes | Target: {}", files.len(), total, manifest.target);
+    Ok(())
 }
 
 #[rustfmt::skip]
@@ -383,6 +544,7 @@ fn print_help() {
     println!("NPK — NEXORA Package Manager");
     println!("Usage: npk <command>");
     println!();
+    println!("  npk pack <dir> [file]   Build an NPK v2 archive from a package directory");
     println!("  npk install <file.npk>  Install a local NPK v2 package");
     println!("  npk verify <file.npk>   Validate a package without installing");
     println!("  npk remove <name>       Uninstall a package");
