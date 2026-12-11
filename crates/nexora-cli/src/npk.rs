@@ -565,8 +565,12 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temporary_directory(label: &str) -> PathBuf {
-        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let path = env::temp_dir().join(format!("nexora-npk-{label}-{}-{nonce}", std::process::id()));
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path =
+            env::temp_dir().join(format!("nexora-npk-{label}-{}-{nonce}", std::process::id()));
         fs::create_dir_all(&path).unwrap();
         path
     }
@@ -598,8 +602,13 @@ mod tests {
                 "target": "any",
                 "executables": ["usr/local/bin/hello-nexora"]
             }"#,
-        ).unwrap();
-        fs::write(payload.join("hello-nexora"), "#!/bin/sh\necho Hello from NEXORA\n").unwrap();
+        )
+        .unwrap();
+        fs::write(
+            payload.join("hello-nexora"),
+            "#!/bin/sh\necho Hello from NEXORA\n",
+        )
+        .unwrap();
 
         let output = root.join("hello-nexora-1.0.0.npk");
         pack(&package, Some(&output)).unwrap();
