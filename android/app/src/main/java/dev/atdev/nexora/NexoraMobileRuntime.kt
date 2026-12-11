@@ -159,7 +159,7 @@ class NexoraMobileRuntime(private val context: Context) {
                     entryCount += 1
                     require(entryCount <= 2048) { "package contains too many archive entries" }
                     val rawName = entry.name
-                    val name = rawName.replace('\\\\', '/')
+                    val name = rawName.replace('\\', '/')
                     val parts = name.trimEnd('/').split('/')
                     require(name.isNotBlank() && !name.startsWith("/") &&
                         !name.startsWith("../") && parts.none { it.isBlank() || it == "." || it == ".." || it.contains(':') }) {
