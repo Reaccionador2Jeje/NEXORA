@@ -964,8 +964,24 @@ class MainActivity : Activity() {
                 else appendLine("Optional Guest VM support is retired. NEXORA Runtime runs without a guest distribution.")
             } else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
             else -> {
-                val result = nexoraRuntime.execute(line)
-                result.lines.forEach(::appendLine)
+                if (line.trimStart().startsWith("npk login") ||
+                    line.trimStart().startsWith("npk publish") ||
+                    line.trimStart().startsWith("npk logout")) {
+                    input.isEnabled = false
+                    Thread {
+                        val result = runCatching { nexoraRuntime.execute(line) }
+                        runOnUiThread {
+                            result.onSuccess { it.lines.forEach(::appendLine) }
+                                .onFailure { appendLine("NPK error: ${it.message}") }
+                            input.isEnabled = true
+                            promptLabel.text = prompt
+                            input.requestFocus()
+                        }
+                    }.start()
+                } else {
+                    val result = nexoraRuntime.execute(line)
+                    result.lines.forEach(::appendLine)
+                }
             }
         }
         promptLabel.text = prompt
