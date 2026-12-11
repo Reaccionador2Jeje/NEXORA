@@ -27,7 +27,7 @@ internal class NpkPublisher(private val context: Context, private val root: File
     }
 
     fun login(): List<String> {
-        val request = JSONObject().put("client_id", CLIENT_ID).put("scope", "repo,workflow")
+        val request = JSONObject().put("client_id", CLIENT_ID).put("scope", "repo")
         val device = postJson("https://github.com/login/device/code", request, null)
         val deviceCode = device.getString("device_code")
         val userCode = device.getString("user_code")
@@ -89,9 +89,7 @@ internal class NpkPublisher(private val context: Context, private val root: File
         val body = JSONObject().put("message", "Add NPK package $name $version")
             .put("content", Base64.encodeToString(archive, Base64.NO_WRAP)).put("branch", "main")
         val uploaded = requestJson("$API/repos/$OWNER/$REPO/contents/$path", "PUT", body, token)
-        val dispatch = JSONObject().put("ref", "main").put("inputs", JSONObject().put("package_path", path))
-        requestJson("$API/repos/$OWNER/$REPO/actions/workflows/npk-tigris-publish.yml/dispatches", "POST", dispatch, token, expected = 204)
-        return listOf("Uploaded $name $version to GitHub.", "Tigris publication workflow dispatched.", "Check GitHub Actions for validation and publication status.")
+        return listOf("Uploaded $name $version to GitHub.", "GitHub Actions will publish it to Tigris automatically after the commit.", "Check GitHub Actions for validation and publication status.")
     }
 
     private fun resolve(path: String): File {
