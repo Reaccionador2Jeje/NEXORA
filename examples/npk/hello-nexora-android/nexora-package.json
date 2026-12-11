@@ -1,0 +1,11 @@
+{
+  "schema_version": 2,
+  "name": "hello-nexora",
+  "version": "1.0.0",
+  "description": "A minimal Android ARM64 program for the NEXORA terminal",
+  "package_type": "program",
+  "target": "android-aarch64",
+  "executables": [
+    "usr/local/bin/hello-nexora"
+  ]
+}
