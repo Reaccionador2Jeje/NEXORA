@@ -341,6 +341,7 @@ fn print_completions(prefix: &str) {
         "mv",
         "stat",
         "tree",
+        "npk",
     ];
 
     for command in builtins {
@@ -514,8 +515,12 @@ fn print_help() {
     println!("  qemu-install         Download and verify Ubuntu 24.04 VM disk");
     println!("  qemu-version         Show desktop QEMU version");
     println!("  qemu-start <disk>    Boot an existing QCOW2 disk in the terminal");
+    println!("  npk login            Authenticate with GitHub Device Flow");
+    println!("  npk logout           Remove the saved GitHub session");
+    println!("  npk publish <source> Publish a local package directory or Git repository");
     println!("  exit                 Close NEXORA");
     println!();
+    println!("NPK packages are validated and published through GitHub Actions to Tigris.");
     println!("Other commands are launched as external programs.");
     println!("Tip: quote arguments that contain spaces.");
 }
