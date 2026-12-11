@@ -1,4 +1,3 @@
-#[rustfmt::skip]
 mod npk;
 mod qemu;
 
@@ -302,7 +301,9 @@ fn execute(command: Command, history: &[String]) -> Result<(), String> {
                 npk::run(&args)?;
             } else {
                 let installed = npk::find_installed_command(&program);
-                let executable = installed.as_deref().unwrap_or(std::path::Path::new(&program));
+                let executable = installed
+                    .as_deref()
+                    .unwrap_or(std::path::Path::new(&program));
                 let status = ProcessCommand::new(executable)
                     .args(&args)
                     .status()
