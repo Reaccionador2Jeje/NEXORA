@@ -1,3 +1,4 @@
+#![rustfmt::skip]
 //! NPK v2 local package manager.
 //!
 //! Packages are ZIP archives containing nexora-package.json and payload/.
