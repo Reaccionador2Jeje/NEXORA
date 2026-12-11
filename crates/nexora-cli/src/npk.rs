@@ -352,10 +352,8 @@ fn pack(directory: &Path, requested_output: Option<&Path>) -> Result<(), String>
         if !relative_files.contains(&safe) {
             return Err(format!("declared executable is missing: {}", safe.display()));
         }
-        let item = files.iter().find(|(p, _, _)| *p == safe).expect("checked above");
-        if item.2 & 0o111 == 0 {
-            return Err(format!("declared executable does not have an executable permission bit: {}", safe.display()));
-        }
+        let item = files.iter_mut().find(|(p, _, _)| *p == safe).expect("checked above");
+        item.2 |= 0o111;
     }
     if manifest.package_type == "program" && manifest.executables.is_empty() {
         return Err("program packages must declare at least one executable".to_string());
@@ -366,6 +364,9 @@ fn pack(directory: &Path, requested_output: Option<&Path>) -> Result<(), String>
 
     let output = requested_output.map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(format!("{}-{}.npk", manifest.name, manifest.version)));
+    if output.extension().and_then(|ext| ext.to_str()) != Some("npk") {
+        return Err("output filename must end in .npk".to_string());
+    }
     let output_absolute = if output.is_absolute() {
         output.clone()
     } else {
@@ -555,4 +556,59 @@ fn print_help() {
     println!("  npk update              Refresh repository metadata (coming next)");
     println!("  npk upgrade             Upgrade installed packages (coming next)");
     println!("  npk root                Show the NEXORA installation prefix");
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temporary_directory(label: &str) -> PathBuf {
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let path = env::temp_dir().join(format!("nexora-npk-{label}-{}-{nonce}", std::process::id()));
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    #[test]
+    fn validates_package_names_and_paths() {
+        assert!(valid_name("hello-nexora"));
+        assert!(!valid_name("../hello"));
+        assert!(!valid_name("Hello"));
+        assert!(safe_relative("usr/local/bin/hello").is_ok());
+        assert!(safe_relative("../outside").is_err());
+        assert!(safe_relative("/etc/passwd").is_err());
+    }
+
+    #[test]
+    fn builds_and_parses_a_package_archive() {
+        let root = temporary_directory("pack");
+        let package = root.join("hello");
+        let payload = package.join("payload/usr/local/bin");
+        fs::create_dir_all(&payload).unwrap();
+        fs::write(
+            package.join(MANIFEST),
+            br#"{
+                "schema_version": 2,
+                "name": "hello-nexora",
+                "version": "1.0.0",
+                "description": "NEXORA package builder smoke test",
+                "package_type": "program",
+                "target": "any",
+                "executables": ["usr/local/bin/hello-nexora"]
+            }"#,
+        ).unwrap();
+        fs::write(payload.join("hello-nexora"), "#!/bin/sh\necho Hello from NEXORA\n").unwrap();
+
+        let output = root.join("hello-nexora-1.0.0.npk");
+        pack(&package, Some(&output)).unwrap();
+        let (manifest, files) = parse_package(&output).unwrap();
+        assert_eq!(manifest.name, "hello-nexora");
+        assert_eq!(manifest.executables, vec!["usr/local/bin/hello-nexora"]);
+        assert_eq!(files.len(), 1);
+        assert_ne!(files[0].2 & 0o111, 0);
+
+        let _ = fs::remove_dir_all(root);
+    }
 }
