@@ -94,6 +94,18 @@ fn save_registry(registry: &Registry) -> Result<(), String> {
     fs::rename(&temp, &path).map_err(|e| format!("cannot update registry: {e}"))
 }
 
+fn target_matches(target: &str) -> bool {
+    match target {
+        "any" => true,
+        "linux-x86_64" => env::consts::OS == "linux" && env::consts::ARCH == "x86_64",
+        "linux-aarch64" => env::consts::OS == "linux" && env::consts::ARCH == "aarch64",
+        "android-aarch64" => env::consts::OS == "android" && env::consts::ARCH == "aarch64",
+        // WASI packages require the NEXORA WASM runtime, which is not wired in yet.
+        "wasm32-wasip1" => false,
+        _ => false,
+    }
+}
+
 fn valid_name(name: &str) -> bool {
     !name.is_empty() && name.len() <= 64 &&
         name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_' || b == b'.') &&
@@ -160,6 +172,9 @@ fn parse_package(path: &Path) -> Result<(PackageManifest, Vec<(PathBuf, Vec<u8>,
     }
     if !matches!(manifest.target.as_str(), "any" | "linux-x86_64" | "linux-aarch64" | "android-aarch64" | "wasm32-wasip1") {
         return Err(format!("unsupported package target: {}", manifest.target));
+    }
+    if !target_matches(&manifest.target) {
+        return Err(format!("package target '{}' does not match this runtime ({}/{})", manifest.target, env::consts::OS, env::consts::ARCH));
     }
     for executable in &manifest.executables {
         let executable = safe_relative(executable)?;
