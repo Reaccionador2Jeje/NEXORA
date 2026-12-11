@@ -1,3 +1,4 @@
+mod npk;
 mod qemu;
 
 use std::collections::BTreeSet;
@@ -296,13 +297,19 @@ fn execute(command: Command, history: &[String]) -> Result<(), String> {
                 .map_err(|error| format!("cannot change to '{}': {error}", target.display()))?;
         }
         Command::External { program, args } => {
-            let status = ProcessCommand::new(&program)
-                .args(&args)
-                .status()
-                .map_err(|error| format!("could not launch '{program}': {error}"))?;
+            if program == "npk" {
+                npk::run(&args)?;
+            } else {
+                let installed = npk::find_installed_command(&program);
+                let executable = installed.as_deref().unwrap_or(std::path::Path::new(&program));
+                let status = ProcessCommand::new(executable)
+                    .args(&args)
+                    .status()
+                    .map_err(|error| format!("could not launch '{program}': {error}"))?;
 
-            if !status.success() {
-                eprintln!("nex: program '{program}' exited with {status}");
+                if !status.success() {
+                    eprintln!("nex: program '{program}' exited with {status}");
+                }
             }
         }
     }
@@ -314,6 +321,7 @@ fn print_completions(prefix: &str) {
     let mut candidates = BTreeSet::new();
     let builtins = [
         "help",
+        "npk",
         "version",
         "clear",
         "exit",
@@ -508,6 +516,7 @@ fn print_help() {
     println!("  mv <src> <dst>       Move or rename a file");
     println!("  stat <path>          Show filesystem metadata");
     println!("  tree [directory]     Display a directory tree");
+    println!("  npk <command>        Manage NEXORA packages");
     println!("  qemu-check           Detect and verify desktop QEMU");
     println!("  qemu-install         Download and verify Ubuntu 24.04 VM disk");
     println!("  qemu-version         Show desktop QEMU version");
