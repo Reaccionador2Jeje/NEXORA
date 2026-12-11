@@ -1,4 +1,5 @@
 #[path = "../npk.rs"]
+#[rustfmt::skip]
 mod npk;
 
 fn main() {
