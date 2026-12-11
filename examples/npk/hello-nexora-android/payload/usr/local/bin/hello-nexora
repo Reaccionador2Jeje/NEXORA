@@ -1,0 +1,3 @@
+#!/system/bin/sh
+printf '%s\n' 'Hello from NEXORA!'
+printf '%s\n' 'This program was installed by npk.'
