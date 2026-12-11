@@ -1,4 +1,5 @@
 mod qemu;
+mod npk;
 
 use std::collections::BTreeSet;
 use std::env;
@@ -295,6 +296,7 @@ fn execute(command: Command, history: &[String]) -> Result<(), String> {
             env::set_current_dir(&target)
                 .map_err(|error| format!("cannot change to '{}': {error}", target.display()))?;
         }
+        Command::External { program, args } if program == "npk" => npk::run(&args)?,
         Command::External { program, args } => {
             let status = ProcessCommand::new(&program)
                 .args(&args)
