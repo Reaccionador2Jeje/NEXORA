@@ -114,10 +114,7 @@ fn login() -> Result<(), String> {
             .form(&[
                 ("client_id", CLIENT_ID),
                 ("device_code", device_code),
-                (
-                    "grant_type",
-                    "urn:ietf:params:oauth:grant-type:device_code",
-                ),
+                ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
             ])
             .send()
             .map_err(|error| error.to_string())?
@@ -146,8 +143,7 @@ fn login() -> Result<(), String> {
 
 fn publish(source: &str) -> Result<(), String> {
     let from_git = source.starts_with("https://") || source.starts_with("http://");
-    let temporary_directory =
-        env::temp_dir().join(format!("nexora-npk-{}", std::process::id()));
+    let temporary_directory = env::temp_dir().join(format!("nexora-npk-{}", std::process::id()));
 
     let root = if from_git {
         if temporary_directory.exists() {
@@ -198,9 +194,9 @@ fn publish(source: &str) -> Result<(), String> {
 
     if name.is_empty()
         || name.len() > 64
-        || !name
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || b"+.-".contains(&byte))
+        || !name.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || b"+.-".contains(&byte)
+        })
         || !version.contains('.')
         || description.trim().is_empty()
         || description.len() > 500
@@ -265,10 +261,7 @@ fn create_archive(root: &Path, output: &Path) -> Result<(), String> {
         .start_file("nexora-package.json", options)
         .map_err(|error| error.to_string())?;
     archive
-        .write_all(
-            &fs::read(root.join("nexora-package.json"))
-                .map_err(|error| error.to_string())?,
-        )
+        .write_all(&fs::read(root.join("nexora-package.json")).map_err(|error| error.to_string())?)
         .map_err(|error| error.to_string())?;
 
     add_directory(&mut archive, &root.join("payload"), "payload", options)?;
@@ -310,16 +303,8 @@ fn base64_encode(bytes: &[u8]) -> String {
 
     for chunk in bytes.chunks(3) {
         let first = chunk[0] as u32;
-        let second = if chunk.len() > 1 {
-            chunk[1] as u32
-        } else {
-            0
-        };
-        let third = if chunk.len() > 2 {
-            chunk[2] as u32
-        } else {
-            0
-        };
+        let second = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let third = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
         let value = (first << 16) | (second << 8) | third;
 
         output.push(TABLE[((value >> 18) & 63) as usize] as char);
