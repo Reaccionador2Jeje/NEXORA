@@ -9,7 +9,7 @@ import java.util.Locale
 import java.util.zip.ZipInputStream
 
 /** App-sandboxed bootstrap workspace; this is not the full NEXORA Linux userspace. */
-class NexoraMobileRuntime(context: Context) {
+class NexoraMobileRuntime(private val context: Context) {
     val root = File(context.filesDir, "nexora-runtime").apply { mkdirs() }
     val home = File(root, "home").apply { mkdirs() }
     val prefix = File(root, "prefix").apply { mkdirs() }
