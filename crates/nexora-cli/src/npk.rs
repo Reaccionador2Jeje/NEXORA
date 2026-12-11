@@ -34,7 +34,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
 }
 fn login() -> Result<(), String> {
     let http=client()?;
-    let r:Value=http.post("https://github.com/login/device/code").header("Accept","application/json").form(&[("client_id",CLIENT_ID),("scope","repo,workflow")]).send().map_err(|e|e.to_string())?.error_for_status().map_err(|e|e.to_string())?.json().map_err(|e|e.to_string())?;
+    let r:Value=http.post("https://github.com/login/device/code").header("Accept","application/json").form(&[("client_id",CLIENT_ID),("scope","repo")]).send().map_err(|e|e.to_string())?.error_for_status().map_err(|e|e.to_string())?.json().map_err(|e|e.to_string())?;
     let device=r["device_code"].as_str().ok_or("GitHub did not return device_code")?;
     let code=r["user_code"].as_str().ok_or("GitHub did not return user_code")?;
     let uri=r["verification_uri"].as_str().unwrap_or("https://github.com/login/device");
@@ -80,12 +80,8 @@ fn publish(source:&str)->Result<(),String>{
         .json(&json!({"message":format!("Add NPK package {name} {version}"),"content":base64_encode(&bytes),"branch":"main"}))
         .send().map_err(|e|e.to_string())?;
     if !response.status().is_success(){return Err(format!("GitHub upload failed ({}): {}",response.status(),response.text().unwrap_or_default()));}
-    let dispatch=format!("{API}/repos/{REPOSITORY}/actions/workflows/npk-tigris-publish.yml/dispatches");
-    let result=http.post(dispatch).bearer_auth(&token).header("Accept","application/vnd.github+json")
-        .json(&json!({"ref":"main","inputs":{"package_path":path}})).send().map_err(|e|e.to_string())?;
-    if result.status().as_u16()!=204{return Err(format!("Upload committed, but workflow dispatch failed ({}): {}",result.status(),result.text().unwrap_or_default()));}
     println!("Uploaded {name} {version}: {path}");
-    println!("Tigris publication workflow started. Check GitHub Actions for validation.");
+    println!("GitHub Actions will publish it to Tigris automatically after the commit.");
     let _=fs::remove_file(archive); if from_git{let _=fs::remove_dir_all(root);} Ok(())
 }
 fn create_archive(root:&Path,out:&Path)->Result<(),String>{
