@@ -87,3 +87,9 @@ Future work:
 - NPK archives are checked for path traversal before extraction.
 - Network repository installation and executable package loading are not enabled in NPK v1. The repository service is currently a development bootstrap; NMR must not install from it until Ed25519 signatures and a pinned trust key are implemented.
 - Android system pickers are invoked only by explicit TTY commands (`npk-import` and `folder-connect`); no in-app graphical menu is required.
+
+## Standard ARM64 startup
+
+On first launch choose Install Ubuntu or stay in NMR. The archive downloads only after consent. After installation the app opens Bash automatically. Use exit to return to NMR or :nmr to stop an unresponsive session. From NMR, use startup nmr or startup ubuntu to persist a choice. A missing rootfs or failed startup leaves NMR accessible. F-Droid starts in NMR.
+
+Smoke test: install, create ~/check in Bash, exit, reopen and verify the file, switch to startup nmr and reopen. Test recovery by running sleep 60 and entering :nmr. Verify that startup ubuntu restores automatic login.

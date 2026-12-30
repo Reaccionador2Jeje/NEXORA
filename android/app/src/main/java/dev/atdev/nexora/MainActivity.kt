@@ -104,6 +104,23 @@ class MainActivity : Activity() {
     private var guestInput: ((String) -> Unit)? = null
     private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
 
+    private fun startDefaultTerminal() {
+        if (BuildConfig.FLAVOR != "standard" || !preferences.getBoolean("autoUbuntu", true)) return
+        if (ubuntu.isInstalled()) {
+            ubuntuCommand("login")
+        } else if ("arm64-v8a" in Build.SUPPORTED_ABIS &&
+            !preferences.getBoolean("ubuntuOffered", false)) {
+            preferences.edit().putBoolean("ubuntuOffered", true).apply()
+            AlertDialog.Builder(this)
+                .setTitle("Ubuntu 24.04 ARM64")
+                .setMessage("Download Ubuntu Base and open Bash on startup? Reserve at least 700 MB. You can install later with install-ubuntu.")
+                .setPositiveButton("Install Ubuntu") { _, _ -> ubuntuCommand("install") }
+                .setNegativeButton("Use NMR", null)
+                .show()
+        } else appendLine("NMR recovery • Ubuntu unavailable. Try install-ubuntu or startup nmr.")
+    }
+
+    private var session = 0
     private fun ubuntuCommand(action: String) {
         if (BuildConfig.FLAVOR != "standard") {
             appendLine("Ubuntu requires the standard ARM64 APK.")
@@ -120,25 +137,48 @@ class MainActivity : Activity() {
             "status" -> appendLine(if (ubuntu.isInstalled()) "Ubuntu installed" else "Ubuntu unavailable. Run install-ubuntu.")
             "install" -> {
                 input.isEnabled = false
-                ubuntu.install(::output) { _, message, _ ->
-                    output(message)
-                    ready()
+                ubuntu.install(::output) { success, message, _ ->
+                    runOnUiThread {
+                        if (!isDestroyed && !isFinishing) {
+                            appendLine(message)
+                            if (success && preferences.getBoolean("autoUbuntu", true)) ubuntuCommand("login")
+                            else ready()
+                        }
+                    }
                 }
             }
             "login" -> {
                 input.isEnabled = false
-                appendLine("Ubuntu via PRoot. Type exit to return or :interrupt for Ctrl+C.")
-                ubuntu.execute({ chunk -> runOnUiThread { appendText(chunk) } },
-                    { send -> runOnUiThread {
+                val id = ++session
+                appendLine("Opening Ubuntu… exit returns to NMR. :nmr stops a stuck session.")
+                var started = false
+                val timeout = Runnable {
+                    if (id == session && !started && !isDestroyed) {
+                        session++
+                        ubuntu.stop()
+                        appendLine("Ubuntu startup timed out. NMR recovery active.")
+                        ready()
+                    }
+                }
+                input.postDelayed(timeout, 30000L)
+                ubuntu.execute({ chunk -> runOnUiThread {
+                    if (id == session && !isDestroyed) appendText(chunk)
+                } }, { send -> runOnUiThread {
+                    if (id == session && !isDestroyed) {
+                        started = true
+                        input.removeCallbacks(timeout)
                         guestInput = send
                         promptLabel.text = ""
                         input.isEnabled = true
                         input.requestFocus()
-                    } },
-                    { code ->
-                        output("Ubuntu session ended ($code).")
+                    }
+                } }, { code -> runOnUiThread {
+                    input.removeCallbacks(timeout)
+                    if (id == session && !isDestroyed) {
+                        appendLine("\nUbuntu ended ($code). NMR active. Use startup nmr to disable automatic login.")
                         ready()
-                    })
+                    }
+                } })
             }
             else -> appendLine("Usage: ubuntu [install|status|login]")
         }
@@ -172,6 +212,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7401)
         }
         printWelcome()
+        startDefaultTerminal()
     }
 
     private fun buildInterface() {
@@ -958,6 +999,10 @@ class MainActivity : Activity() {
         guestInput?.let { send ->
             val raw = input.text.toString()
             input.text.clear()
+            if (raw == ":nmr") {
+                ubuntu.stop()
+                return
+            }
             writer.execute { send(if (raw == ":interrupt") "\u0003" else raw + "\n") }
             return
         }
@@ -977,7 +1022,7 @@ class MainActivity : Activity() {
             "help" -> {
                 appendLine("NEXORA TTY workspace: runtime, runtime-status, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
                 appendLine("NPK: pkg list | pkg installed | pkg info <name> | pkg fetch <name> [version] | pkg install <file.npk> | pkg remove <name> | npk-import <local-file>")
-                appendLine("Ubuntu ARM64: install-ubuntu | ubuntu-status | ubuntu | exit (inside Bash)")
+                appendLine("Ubuntu ARM64: install-ubuntu | ubuntu-status | ubuntu | startup ubuntu | startup nmr | exit (inside Bash)")
                 appendLine("TTY tools: npk-import, rootfs-import, folder-connect")
                 appendLine("Linux ELF: linux-exec /bin/busybox [args] — native AArch64/musl host-mode launch.")
                 appendLine("Host-mode is not chroot: absolute paths still refer to Android; device testing is required.")
@@ -991,6 +1036,13 @@ class MainActivity : Activity() {
             "rootfs-import" -> openRootfsPicker()
             "linux-exec" -> runLinuxCommand(argument)
             "folder-connect" -> openAndroidFolderPicker()
+            "startup" -> {
+                if (BuildConfig.FLAVOR == "standard" && argument in listOf("ubuntu", "nmr")) {
+                    preferences.edit().putBoolean("autoUbuntu", argument == "ubuntu").apply()
+                    appendLine("Next startup: $argument")
+                    if (argument == "ubuntu" && !ubuntu.isInstalled()) appendLine("Run install-ubuntu first.")
+                } else appendLine("Usage (standard): startup ubuntu | startup nmr")
+            }
             "install-ubuntu" -> ubuntuCommand("install")
             "ubuntu-status" -> ubuntuCommand("status")
             "ubuntu" -> ubuntuCommand(argument.ifBlank { "login" })
