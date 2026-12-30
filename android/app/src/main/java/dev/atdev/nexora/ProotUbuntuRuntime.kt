@@ -113,8 +113,7 @@ class ProotUbuntuRuntime(context: Context) {
                     "TERM=dumb",
                     "LANG=C.UTF-8",
                     "HOSTNAME=nexora",
-                    "PROMPT_COMMAND=unset PROMPT_COMMAND; if [ -r ~/.bashrc ]; then source ~/.bashrc; fi; printf NEXORA_BASH_READY",
-                    "/bin/bash", "--norc", "-i"
+                    "/bin/bash", "-i"
                 )
 
                 prepareProotTempDir()
@@ -140,34 +139,21 @@ class ProotUbuntuRuntime(context: Context) {
                     try {
                         process.outputStream.write(value.toByteArray(Charsets.UTF_8))
                         process.outputStream.flush()
-                    } catch (_: Exception) {
-                        // The process may have exited while the user was typing.
+                    } catch (failure: java.io.IOException) {
+                        if (process.isAlive) {
+                            line("\nUbuntu input failed: ${failure.message}. Returning to NMR.\n")
+                            process.destroyForcibly()
+                        }
                     }
                 }
+                // The PTY accepts input before Bash finishes reading startup files.
+                onInputReady(send)
                 InputStreamReader(process.inputStream, Charsets.UTF_8).use { reader ->
-                    val marker = "NEXORA_BASH_READY"
-                    val pending = StringBuilder()
-                    var waiting = true
                     val buffer = CharArray(4096)
                     while (true) {
                         val count = reader.read(buffer)
                         if (count < 0) break
-                        if (!waiting) line(String(buffer, 0, count))
-                        else {
-                            pending.append(buffer, 0, count)
-                            val index = pending.indexOf(marker)
-                            if (index >= 0) {
-                                waiting = false
-                                line(pending.delete(index, index + marker.length).toString())
-                                onInputReady(send)
-                            } else if (pending.length > 8192) {
-                                line(pending.substring(0, 4096))
-                                pending.delete(0, 4096)
-                            }
-                        }
-                    }
-                    if (waiting) {
-                        line(pending.toString())
+                        if (count > 0) line(String(buffer, 0, count))
                     }
                 }
                 exitCode = process.waitFor()

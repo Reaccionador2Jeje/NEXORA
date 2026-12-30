@@ -104,6 +104,23 @@ class MainActivity : Activity() {
     private var guestInput: ((String) -> Unit)? = null
     private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
 
+    private fun focusTerminalInput() {
+        if (!input.isEnabled || isDestroyed || isFinishing) return
+        input.requestFocus()
+        input.post {
+            if (input.hasWindowFocus() && input.hasFocus() && input.isEnabled) {
+                val keyboard = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                keyboard?.restartInput(input)
+                keyboard?.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && guestInput != null) focusTerminalInput()
+    }
+
     private fun startDefaultTerminal() {
         if (BuildConfig.FLAVOR != "standard" || !preferences.getBoolean("autoUbuntu", true)) return
         if (ubuntu.isInstalled()) {
@@ -129,6 +146,8 @@ class MainActivity : Activity() {
         fun output(text: String) = runOnUiThread { appendLine(text) }
         fun ready() = runOnUiThread {
             guestInput = null
+            input.text.clear()
+            input.hint = ""
             promptLabel.text = prompt
             input.isEnabled = true
             input.requestFocus()
@@ -168,9 +187,10 @@ class MainActivity : Activity() {
                         started = true
                         input.removeCallbacks(timeout)
                         guestInput = send
-                        promptLabel.text = ""
+                        promptLabel.text = "Ubuntu › "
+                        input.hint = "Escribe un comando"
                         input.isEnabled = true
-                        input.requestFocus()
+                        focusTerminalInput()
                     }
                 } }, { code -> runOnUiThread {
                     input.removeCallbacks(timeout)
@@ -275,7 +295,10 @@ class MainActivity : Activity() {
             setTextColor(0xFF55FF55.toInt())
             isSingleLine = true
         }
-        commandLine.addView(promptLabel)
+        commandLine.addView(promptLabel, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        promptLabel.maxWidth = resources.displayMetrics.widthPixels / 2
 
         input = EditText(this).apply {
             setSingleLine(true)
@@ -327,6 +350,10 @@ class MainActivity : Activity() {
             }
         }
         commandLine.addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
+
+        output.setOnClickListener { focusTerminalInput() }
+        promptLabel.setOnClickListener { focusTerminalInput() }
+        commandLine.setOnClickListener { focusTerminalInput() }
 
         // Touch-accessible PC-style terminal keys; the Android keyboard remains available too.
         val keyStrip = HorizontalScrollView(this).apply {
@@ -996,6 +1023,7 @@ class MainActivity : Activity() {
         if (workingDirectory == filesDir) "~" else "~/${workingDirectory.relativeTo(filesDir).path}"
 
     private fun submitCommand() {
+        if (!input.isEnabled) return
         guestInput?.let { send ->
             val raw = input.text.toString()
             input.text.clear()
@@ -1235,7 +1263,8 @@ class MainActivity : Activity() {
             }
             "HOME" -> input.setSelection(0)
             "END" -> input.setSelection(input.text.length)
-            "Ctrl+C" -> {
+            "CTRL+C", "Ctrl+C" -> {
+                guestInput?.let { send -> writer.execute { send("\u0003") } }
                 input.text.clear()
                 appendLine("^C")
             }
