@@ -100,6 +100,50 @@ class MainActivity : Activity() {
 
     private val supabaseAuth by lazy { SupabaseAuth(this) }
     private val preferences by lazy { getSharedPreferences("nexora", MODE_PRIVATE) }
+    private val ubuntu by lazy { ProotUbuntuRuntime(this) }
+    private var guestInput: ((String) -> Unit)? = null
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    private fun ubuntuCommand(action: String) {
+        if (BuildConfig.FLAVOR != "standard") {
+            appendLine("Ubuntu requires the standard ARM64 APK.")
+            return
+        }
+        fun output(text: String) = runOnUiThread { appendLine(text) }
+        fun ready() = runOnUiThread {
+            guestInput = null
+            promptLabel.text = prompt
+            input.isEnabled = true
+            input.requestFocus()
+        }
+        when (action) {
+            "status" -> appendLine(if (ubuntu.isInstalled()) "Ubuntu installed" else "Ubuntu unavailable. Run install-ubuntu.")
+            "install" -> {
+                input.isEnabled = false
+                ubuntu.install(::output) { _, message, _ ->
+                    output(message)
+                    ready()
+                }
+            }
+            "login" -> {
+                input.isEnabled = false
+                appendLine("Ubuntu via PRoot. Type exit to return or :interrupt for Ctrl+C.")
+                ubuntu.execute({ chunk -> runOnUiThread { appendText(chunk) } },
+                    { send -> runOnUiThread {
+                        guestInput = send
+                        promptLabel.text = ""
+                        input.isEnabled = true
+                        input.requestFocus()
+                    } },
+                    { code ->
+                        output("Ubuntu session ended ($code).")
+                        ready()
+                    })
+            }
+            else -> appendLine("Usage: ubuntu [install|status|login]")
+        }
+    }
+
     private val prompt: String
         get() = "$username@$hostname:${displayPath()}$ "
 
@@ -833,6 +877,8 @@ class MainActivity : Activity() {
             unregisterReceiver(terminalReceiver)
             terminalReceiverRegistered = false
         }
+        ubuntu.close()
+        writer.shutdownNow()
         super.onDestroy()
     }
 
@@ -909,6 +955,12 @@ class MainActivity : Activity() {
         if (workingDirectory == filesDir) "~" else "~/${workingDirectory.relativeTo(filesDir).path}"
 
     private fun submitCommand() {
+        guestInput?.let { send ->
+            val raw = input.text.toString()
+            input.text.clear()
+            writer.execute { send(if (raw == ":interrupt") "\u0003" else raw + "\n") }
+            return
+        }
         val line = input.text.toString().trim()
         input.text.clear()
         if (line.isEmpty()) return
@@ -925,6 +977,7 @@ class MainActivity : Activity() {
             "help" -> {
                 appendLine("NEXORA TTY workspace: runtime, runtime-status, pwd, ls, cd, mkdir, touch, cat, echo, whoami, uname, env")
                 appendLine("NPK: pkg list | pkg installed | pkg info <name> | pkg fetch <name> [version] | pkg install <file.npk> | pkg remove <name> | npk-import <local-file>")
+                appendLine("Ubuntu ARM64: install-ubuntu | ubuntu-status | ubuntu | exit (inside Bash)")
                 appendLine("TTY tools: npk-import, rootfs-import, folder-connect")
                 appendLine("Linux ELF: linux-exec /bin/busybox [args] — native AArch64/musl host-mode launch.")
                 appendLine("Host-mode is not chroot: absolute paths still refer to Android; device testing is required.")
@@ -938,11 +991,15 @@ class MainActivity : Activity() {
             "rootfs-import" -> openRootfsPicker()
             "linux-exec" -> runLinuxCommand(argument)
             "folder-connect" -> openAndroidFolderPicker()
-            "install-ubuntu", "qemu-install" -> if (BuildConfig.QEMU_FEATURE) installUbuntuRuntime() else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
-            "ubuntu-status" -> if (BuildConfig.QEMU_FEATURE) appendLine(
-                if (linuxRuntime.isInstalled()) "QEMU Ubuntu ARM64 VM: prepared"
-                else "QEMU Ubuntu ARM64 VM: not installed"
-            ) else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
+            "install-ubuntu" -> ubuntuCommand("install")
+            "ubuntu-status" -> ubuntuCommand("status")
+            "ubuntu" -> ubuntuCommand(argument.ifBlank { "login" })
+            "nexora" -> when (argument) {
+                "install ubuntu" -> ubuntuCommand("install")
+                "login ubuntu" -> ubuntuCommand("login")
+                else -> appendLine("Usage: nexora install ubuntu | nexora login ubuntu")
+            }
+            "qemu-install" -> if (BuildConfig.QEMU_FEATURE) installUbuntuRuntime() else appendLine("Use install-ubuntu for PRoot.")
             "qemu-check" -> if (BuildConfig.QEMU_FEATURE) checkQemuRuntime() else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
             "qemu-start" -> if (BuildConfig.QEMU_FEATURE) startQemuVm() else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")
             "qemu-stop" -> if (BuildConfig.QEMU_FEATURE) stopQemuVm() else appendLine("Guest VM support is retired. NEXORA Runtime is built independently.")

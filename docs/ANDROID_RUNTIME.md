@@ -1,6 +1,6 @@
 # NEXORA Mobile Runtime (NMR)
 
-NMR is the native Android runtime for NEXORA. It runs inside the NEXORA Android application's own process and private app storage. It does not depend on Termux, PRoot, a Linux chroot, or QEMU.
+NMR is the native Android runtime for NEXORA. It runs inside the NEXORA Android application's own process and private app storage. NMR itself has no guest runtime dependency. Standard Android ARM64 builds can separately launch Ubuntu via PRoot with `install-ubuntu`, `ubuntu-status` and `ubuntu`. Test persistence by creating a file in /root, exiting Bash and reopening Ubuntu. Use :interrupt for Ctrl+C.
 
 ## Architecture
 

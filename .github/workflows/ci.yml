@@ -2,7 +2,7 @@ name: NEXORA CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/ubuntu-tty]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -94,6 +94,95 @@ jobs:
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
 
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "ndk;23.2.8568313"
+
+      - name: Set up Python 2.7 for legacy PRoot build tools
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          python-version: '2.7'
+          channels: conda-forge
+          activate-environment: proot-build
+          auto-activate-base: false
+
+      - name: Verify legacy Waf runtime
+        shell: bash -el {0}
+        run: |
+          python --version
+          python -c "import imp; print('Python 2 legacy Waf runtime available')"
+          command -v python
+          command -v python3 || true
+          python3 --version || true
+
+      - name: Build standalone PRoot for Android ARM64
+        shell: bash -el {0}
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          export ANDROID_NDK_HOME="$SDK_ROOT/ndk/23.2.8568313"
+          test -x "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
+          git clone https://github.com/green-green-avk/build-proot-android.git "$RUNNER_TEMP/build-proot-android"
+          git -C "$RUNNER_TEMP/build-proot-android" checkout --detach 01f83b8841358450c78333d1b33ab30d4943bec4
+          # Upstream scripts pipe wget directly into tar, so a transient HTTP 503
+          # leaves a truncated archive. Download to disk with retries and validate first.
+          cat > "$RUNNER_TEMP/build-proot-android/get-talloc.sh" <<'EOF'
+          #!/bin/bash
+          set -euo pipefail
+          shopt -s nullglob
+          . ./config
+          cd "$BUILD_DIR"
+          if [ -d "talloc-$TALLOC_V" ]; then exit 0; fi
+          archive="talloc-$TALLOC_V.tar.gz"
+          url="https://download.samba.org/pub/talloc/$archive"
+          curl --fail --location --retry 6 --retry-all-errors --retry-delay 5 --connect-timeout 20 --output "$archive" "$url"
+          gzip -t "$archive"
+          tar -xzf "$archive"
+          rm -f "$archive"
+          EOF
+          cat > "$RUNNER_TEMP/build-proot-android/get-proot.sh" <<'EOF'
+          #!/bin/bash
+          set -euo pipefail
+          shopt -s nullglob
+          . ./config
+          cd "$BUILD_DIR"
+          if [ -d "proot-$PROOT_V" ]; then exit 0; fi
+          archive="proot-$PROOT_V.tar.gz"
+          url="https://github.com/green-green-avk/proot/archive/v$PROOT_V.tar.gz"
+          curl --fail --location --retry 6 --retry-all-errors --retry-delay 5 --connect-timeout 20 --output "$archive" "$url"
+          gzip -t "$archive"
+          tar -xzf "$archive"
+          rm -f "$archive"
+          EOF
+          chmod +x "$RUNNER_TEMP/build-proot-android/get-talloc.sh" "$RUNNER_TEMP/build-proot-android/get-proot.sh"
+          cd "$RUNNER_TEMP/build-proot-android"
+          sed -i "s|^ARCHS=.*|ARCHS='aarch64'|" config
+          sed -i "s|^NDK=.*|NDK=\"$ANDROID_NDK_HOME\"|" config
+          ./build.sh
+          ./make-proot-for-apk.sh
+          output="$RUNNER_TEMP/build-proot-android/build/root-aarch64/root-apk/bin"
+          destination="$GITHUB_WORKSPACE/android/app/src/standard/jniLibs/arm64-v8a"
+          mkdir -p "$destination"
+          install -m 0755 "$output/libproot.so" "$destination/libproot.so"
+          install -m 0755 "$output/libproot-loader.so" "$destination/libproot-loader.so"
+          test -s "$destination/libproot.so"
+          test -s "$destination/libproot-loader.so"
+          file "$destination/libproot.so" "$destination/libproot-loader.so"
+
+      - name: Build Android ARM64 PTY helper
+        shell: bash -el {0}
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          ANDROID_NDK_HOME="$SDK_ROOT/ndk/23.2.8568313"
+          PTY_CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          destination="$GITHUB_WORKSPACE/android/app/src/standard/jniLibs/arm64-v8a"
+          mkdir -p "$destination"
+          "$PTY_CC" -O2 -Wall -Wextra -Werror -fPIE -pie \
+            "$GITHUB_WORKSPACE/android/app/src/main/cpp/nexora_pty.c" \
+            -o "$destination/libnexora-pty.so"
+          chmod 0755 "$destination/libnexora-pty.so"
+          file "$destination/libnexora-pty.so"
+          test -x "$destination/libnexora-pty.so"
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -125,6 +214,15 @@ jobs:
             exit 1
           fi
 
+
+      - name: Verify Ubuntu runtime executables in standard APK
+        run: |
+          set -eu
+          apk=$(find android/app/build/outputs/apk/standard/debug -name "*.apk" -print -quit)
+          for bin in libproot.so libproot-loader.so libnexora-pty.so; do
+            unzip -p "$apk" "lib/arm64-v8a/$bin" > "$RUNNER_TEMP/$bin"
+            readelf -h "$RUNNER_TEMP/$bin" | grep AArch64
+          done
 
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
